@@ -137,7 +137,7 @@ gate when they were committed, and CI does the full scan. A change to the gate's
 list, baseline) in the index switches to a full index scan. Run from a monorepo subdirectory, `--staged`
 and `--history` cover that directory with paths relative to it, like `git ls-files`.
 
-Text messages are in English; exit codes, the JSON/SARIF/GitLab structure and finding keys are stable.
+Text messages are in English; exit codes and the JSON/SARIF/GitLab structure are stable. Finding keys are stable within a release line; 0.7.0 renamed two of them (see the [changelog](./CHANGELOG.md)).
 
 ## Fixture list
 
