@@ -5,6 +5,18 @@ All notable changes to this package are documented here. The format follows
 [Semantic Versioning](https://semver.org/) with the pre-1.0 rule that a breaking change or a change of
 verdicts bumps the minor.
 
+## [0.7.0] — 2026-11-29
+
+> Minor version: all texts are now English, and two finding keys that users write into the fixture list and the baseline changed (see Migration).
+
+### Changed (breaking)
+- All messages, log lines, error texts, report texts (the text report, SARIF `rules` and GitLab `identifiers` descriptions), comments and test names are now in English, for example `REFUSED: literal secrets in committed files.` and `POSTGRES_PASSWORD: a literal of length 13`. This is breaking for anyone matching message text; exit codes, the JSON/SARIF/GitLab structure and rule identifiers are unchanged, so match those instead.
+- Finding keys that were Russian words are English: a password in a URL is `url` (was the Russian word for "address"), a token by shape is `token <kind>`, for example `token GitHub` (was the Russian word for "token" followed by the kind). Keys of other findings (the key name, `PEM`, `PGP`, a command flag) are unchanged.
+
+### Migration
+- Fixture list (`fixturesPath`): replace the old keys in `keys` with `url` and `token <kind>`. An entry with an old key no longer matches its finding: the finding is reported again and the entry is stale.
+- Baseline (`baselinePath`): the fingerprint is salted with the file and the key, so accepted findings under these two keys no longer match. Re-run `committed-secrets --write-baseline` after upgrading (and review the diff: only entries with these keys change).
+
 ## [0.6.3] — 2026-11-21
 
 First public release as `@hoshinotatsuya/committed-secrets`, MIT; documentation in English and Russian;

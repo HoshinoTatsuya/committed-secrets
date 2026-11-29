@@ -1,10 +1,10 @@
 import type { ReportedFinding } from './reported-finding.type';
 
-/** Итог прогона для машинных форматов: только новые находки, без значений. */
+/** The run result for machine formats: only new findings, without values. */
 export interface GateReport {
   readonly findings: readonly ReportedFinding[];
   readonly version: string;
-  /** HEAD репозитория (для `location.commit` GitLab), `null` — без коммитов. */
+  /** The repository HEAD (for GitLab `location.commit`), `null` without commits. */
   readonly head: string | null;
   readonly startedAt: Date;
   readonly finishedAt: Date;

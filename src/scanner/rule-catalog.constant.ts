@@ -1,10 +1,10 @@
-/** Правила находок: идентификатор → краткое описание (SARIF `rules`, GitLab `identifiers`). */
+/** Finding rules: identifier → short description (SARIF `rules`, GitLab `identifiers`). */
 export const RULE_CATALOG: Readonly<Record<string, string>> = Object.freeze({
-  'key-literal': 'Литерал под ключом, который называет секрет',
-  'fallback-literal': 'Литерал по умолчанию под секретным ключом или переменной',
-  'command-flag': 'Секрет во флаге или присваивании командной строки',
-  'url-password': 'Пароль в адресе',
-  'private-key': 'Закрытый ключ PEM или PGP',
-  'base64-private-key': 'Закрытый ключ PEM в base64',
-  'base64-credentials': 'Логин и пароль в base64',
+  'key-literal': 'A literal under a key that names a secret',
+  'fallback-literal': 'A default literal under a secret key or variable',
+  'command-flag': 'A secret in a command line flag or assignment',
+  'url-password': 'A password in a URL',
+  'private-key': 'A PEM or PGP private key',
+  'base64-private-key': 'A PEM private key in base64',
+  'base64-credentials': 'A login and a password in base64',
 });

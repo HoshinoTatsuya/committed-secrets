@@ -1,4 +1,4 @@
-/** Проектное — `committed-secrets.json` корня проекта. */
+/** Project settings: `committed-secrets.json` at the project root. */
 export interface GateConfig {
   readonly minFiles: number;
   readonly requiredKinds: readonly string[];
@@ -6,8 +6,8 @@ export interface GateConfig {
   readonly deliveryPattern: string;
   readonly serviceCodeRoot: string;
   readonly extraPlaceholders: readonly string[];
-  /** Код сервиса, который перечень фикстур освобождает: спеки и обвязка тестов (регулярные выражения). */
+  /** Service code that the fixture list exempts: specs and test harnesses (regular expressions). */
   readonly testCodePatterns: readonly string[];
-  /** Базовая линия (отпечатки принятых находок) или `null`. */
+  /** The baseline (fingerprints of accepted findings) or `null`. */
   readonly baselinePath: string | null;
 }

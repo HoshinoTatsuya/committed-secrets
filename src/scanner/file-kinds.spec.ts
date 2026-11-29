@@ -2,16 +2,16 @@ import { GateHarness } from '../testing/gate-harness';
 import { scanText } from './scan-text';
 
 /**
- * Значение без кавычек — секрет только в файле конфигурации; в коде это
- * выражение. Класс файла решает, какую форму искать, поэтому у каждого правила
- * класса своя проверка: та же строка в файле другого класса молчит.
+ * An unquoted value is a secret only in a configuration file; in code it is
+ * an expression. The file class decides which form to look for, so every class rule
+ * has its own check: the same line in a file of another class is silent.
  */
 const { VALUE } = GateHarness;
 const BARE = `ENV API_TOKEN=${VALUE}`;
 const keysOf = (path: string, text: string): string[] =>
   scanText(path, text, new Set()).map(({ key }) => key);
 
-describe('класс файла', () => {
+describe('file class', () => {
   it.each([
     'Dockerfile',
     'deploy/Dockerfile.prod',
@@ -20,37 +20,37 @@ describe('класс файла', () => {
     'deploy/app.conf',
     '.env',
     'deploy/.env.local',
-  ])('%s — конфигурация: значение без кавычек — находка', (path) => {
+  ])('%s is configuration: an unquoted value is a finding', (path) => {
     expect(keysOf(path, `${BARE}\n`)).toEqual(['API_TOKEN']);
   });
 
   it.each(['src/a.ts', 'deploy/prod.Dockerfile.md', 'docs/run.md'])(
-    '%s — не конфигурация: значение без кавычек молчит',
+    '%s is not configuration: an unquoted value is silent',
     (path) => {
       expect(keysOf(path, `${BARE}\n`)).toEqual([]);
     },
   );
 
-  describe('Markdown: блок кода — конфигурация, проза — нет', () => {
-    it('в прозе пара без кавычек молчит, в блоке ``` — находка', () => {
+  describe('Markdown: a code block is configuration, prose is not', () => {
+    it('in prose an unquoted pair is silent, in a ``` block it is a finding', () => {
       expect(keysOf('docs/a.md', `${BARE}\n`)).toEqual([]);
       expect(keysOf('docs/a.md', `\`\`\`bash\n${BARE}\n\`\`\`\n`)).toEqual(['API_TOKEN']);
     });
 
-    it('блок с отступом открывается так же', () => {
+    it('an indented block opens the same way', () => {
       expect(keysOf('docs/a.md', `   \`\`\`bash\n${BARE}\n   \`\`\`\n`)).toEqual(['API_TOKEN']);
     });
 
-    it('блок ~~~ — тоже блок кода; ``` внутри него блок не закрывает', () => {
+    it('a ~~~ block is a code block too; ``` inside it does not close the block', () => {
       expect(keysOf('docs/a.md', `~~~sh\n${BARE}\n~~~\n`)).toEqual(['API_TOKEN']);
       expect(keysOf('docs/a.md', `~~~\n\`\`\`\n${BARE}\n~~~\n`)).toEqual(['API_TOKEN']);
     });
 
-    it('после закрытия блока — снова проза', () => {
+    it('after the block is closed it is prose again', () => {
       expect(keysOf('docs/a.md', `\`\`\`\n\`\`\`\n${BARE}\n`)).toEqual([]);
     });
 
-    it('``` в файле кода — не блок: значение без кавычек молчит', () => {
+    it('``` in a code file is not a block: an unquoted value is silent', () => {
       expect(keysOf('src/a.ts', `\`\`\`\n${BARE}\n\`\`\`\n`)).toEqual([]);
     });
   });

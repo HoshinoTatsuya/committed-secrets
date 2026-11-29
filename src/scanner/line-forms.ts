@@ -4,18 +4,18 @@ import { isSecretKey } from './secret-key';
 import { isLiteralSecret, literalParts } from './secret-value';
 
 /**
- * Формы, где имя секрета и значение — не «ключ = значение»:
- *  - пара `name`/`value` в одной строке (ECS, `{ name: 'DB_PASSWORD', value: '…' }`,
+ * Forms where the secret name and the value are not "key = value":
+ *  - a `name`/`value` pair on one line (ECS, `{ name: 'DB_PASSWORD', value: '…' }`,
  *    `<add key="DbPassword" value="…"/>`);
- *  - элемент XML `<password>…</password>`, `<entry key="password">…</entry>`;
- *  - директива через пробел (`requirepass …` redis.conf, `user … on >пароль` ACL);
- *  - `.netrc` (`machine … login … password …`) и `.pgpass` (пятое поле).
+ *  - an XML element `<password>…</password>`, `<entry key="password">…</entry>`;
+ *  - a directive separated by a space (`requirepass …` in redis.conf, `user … on >password` ACL);
+ *  - `.netrc` (`machine … login … password …`) and `.pgpass` (the fifth field).
  */
 export class LineForms {
   private static readonly NAME_VALUE =
     /["']?\b(?:name|key)["']?\s*[:=]\s*(?<q>["'])(?<key>[A-Za-z_][\w.-]*)\k<q>\s*,?\s*["']?value["']?\s*[:=]\s*(?:"(?<dq>[^"\n]*)"|'(?<sq>[^'\n]*)')/gu;
 
-  /** Та же пара в обратном порядке: `{ value: '…', name: 'DB_PASSWORD' }`. */
+  /** The same pair in reverse order: `{ value: '…', name: 'DB_PASSWORD' }`. */
   private static readonly VALUE_NAME =
     /["']?\bvalue["']?\s*[:=]\s*(?:"(?<dq>[^"\n]*)"|'(?<sq>[^'\n]*)')\s*,?\s*["']?(?:name|key)["']?\s*[:=]\s*(?<q>["'])(?<key>[A-Za-z_][\w.-]*)\k<q>/gu;
 
@@ -28,7 +28,7 @@ export class LineForms {
   private static readonly DIRECTIVE =
     /^\s*(?<key>[A-Za-z_][\w.-]*)\s+(?:"(?<dq>[^"\n]*)"|'(?<sq>[^'\n]*)'|(?<bare>[^\s"'#;]+))\s*;?\s*(?:#.*)?$/u;
 
-  /** ACL Redis: `user <имя> on >пароль ~* +@all`. */
+  /** Redis ACL: `user <name> on >password ~* +@all`. */
   private static readonly REDIS_ACL = /^\s*user\s+\S+.*?\s>(?<value>\S+)/u;
 
   private static readonly NETRC = /\b(?<key>password|passwd)\s+(?<value>\S+)/gu;
@@ -82,7 +82,7 @@ export class LineForms {
     }
   }
 
-  /** `хост:порт:база:пользователь:пароль`, `\:` — двоеточие внутри поля. */
+  /** `host:port:database:user:password`, `\:` is a colon inside a field. */
   public static pgpass(line: string, sink: LineSink, placeholders: ReadonlySet<string>): void {
     if (line.trimStart().startsWith('#')) {
       return;

@@ -1,24 +1,24 @@
 import type { ShellToken } from './shell-token.type';
 
 /**
- * Слова команд без исполнения: разбор оболочки (кавычки, экранирование,
- * разделители команд) и exec-форма (`["redis-server", "--requirepass", "…"]`).
- * Цель — найти пары «флаг → значение», а не повторить bash: подстановка
- * (`$X`, `$(…)`, обратные кавычки) помечает слово как НЕ литерал.
+ * Command words without executing them: shell parsing (quotes, escaping,
+ * command separators) and the exec form (`["redis-server", "--requirepass", "…"]`).
+ * The goal is to find "flag → value" pairs, not to reimplement bash: a substitution
+ * (`$X`, `$(…)`, backticks) marks the word as NOT a literal.
  */
 export class ShellWords {
-  /** Разделители команд: `;`, `|`, `&`, скобки, перенаправления, перевод строки. */
+  /** Command separators: `;`, `|`, `&`, brackets, redirections, a line break. */
   private static readonly SEPARATORS = new Set([';', '|', '&', '(', ')', '<', '>', '\n', '\r']);
 
   /**
-   * Массив без вложенных скобок; строка перед ним (`spawn('redis-cli', [...])`) —
-   * имя команды. Скобки ВНУТРИ строковых элементов — часть элемента:
-   * `'http://[::1]:8080'`, `'if [ -f x ]; then …'` прежде срывали разбор всего массива.
+   * An array without nested brackets; the string before it (`spawn('redis-cli', [...])`) is
+   * the command name. Brackets INSIDE string elements are part of the element:
+   * `'http://[::1]:8080'`, `'if [ -f x ]; then …'` used to break the parsing of the whole array.
    */
   private static readonly ARRAY =
     /(?:(["'`])([^"'`\n]*)\1\s*,\s*)?\[((?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`\n]*`|[^[\]"'`\n])*)\]/gu;
 
-  /** Команды строки: слова, разбитые разделителями. */
+  /** The commands of a line: words split by separators. */
   public static segments(text: string): ShellToken[][] {
     const segments: ShellToken[][] = [];
     let current: ShellToken[] = [];
@@ -83,10 +83,10 @@ export class ShellWords {
   }
 
   /**
-   * Массивы строки как списки слов: exec-форма compose/Dockerfile/k8s и
-   * массивы аргументов в коде. Элемент в кавычках — литерал; без кавычек —
-   * литерал только в конфигурации (`[redis-server, --requirepass, x]` YAML), в
-   * коде это выражение.
+   * The arrays of a line as word lists: the compose/Dockerfile/k8s exec form and
+   * argument arrays in code. A quoted element is a literal; an unquoted one is
+   * a literal only in configuration (`[redis-server, --requirepass, x]` YAML), in
+   * code it is an expression.
    */
   public static arrays(line: string, bareLiteral: boolean): ShellToken[][] {
     const arrays: ShellToken[][] = [];

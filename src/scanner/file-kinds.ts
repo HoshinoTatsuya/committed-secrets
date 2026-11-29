@@ -2,9 +2,9 @@ import type { FileKind } from './file-kind.type';
 import { pathSuffix } from './path-suffix';
 import { CONFIG_SUFFIXES } from './secret-rules';
 
-/** Класс файла по имени. */
+/** The file class by name. */
 export class FileKinds {
-  /** Файлы конфигурации без расширения конфигурации: профили оболочки, учётные файлы клиентов. */
+  /** Configuration files without a configuration extension: shell profiles, client credential files. */
   public static readonly CONFIG_NAMES: ReadonlySet<string> = new Set([
     '.bashrc',
     '.bash_profile',
@@ -31,7 +31,7 @@ export class FileKinds {
       CONFIG_SUFFIXES.some((ending) => name.endsWith(ending)) ||
       FileKinds.CONFIG_NAMES.has(name) ||
       name.startsWith('.env') ||
-      // `prod.env.example`, `app.env.local`: файл окружения с суффиксом варианта.
+      // `prod.env.example`, `app.env.local`: an environment file with a variant suffix.
       /(?:^|\.)env\.(?:example|sample|template|tpl|dist|defaults?|local|dev|development|test|staging|stage|prod|production)$/u.test(
         name,
       ) ||

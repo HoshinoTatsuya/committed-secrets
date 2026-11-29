@@ -4,23 +4,23 @@ import { isSecretKey } from './secret-key';
 import { isLiteralSecret, literalParts } from './secret-value';
 
 /**
- * Литерал по умолчанию в коде: значение под секретным ключом — выражение, но
- * в нём литерал на случай «не задано» (`process.env.X ?? 'литерал'`,
- * `config.get('KEY', 'литерал')`, `.default('литерал')`, `Buffer.from('…')`).
- * Такой литерал уезжает в прод, как только переменную забыли задать.
+ * A default literal in code: the value under a secret key is an expression, but
+ * it has a literal for the "not set" case (`process.env.X ?? 'literal'`,
+ * `config.get('KEY', 'literal')`, `.default('literal')`, `Buffer.from('…')`).
+ * Such a literal goes to production as soon as somebody forgets to set the variable.
  */
 export class CodeFallbacks {
-  /** Обратная кавычка: в режиме `u` экранировать её в регулярке нельзя. */
+  /** A backtick: in `u` mode it cannot be escaped in a regex. */
   private static readonly BT = '`';
 
   private static readonly QUOTED =
     String.raw`("[^"\n]*"|'[^'\n]*'|${CodeFallbacks.BT}[^${CodeFallbacks.BT}\n]*${CodeFallbacks.BT})`;
 
   /**
-   * Ключ, оператор и выражение до конца инструкции. Выражение — в ПРОСМОТРЕ
-   * вперёд: прежде совпадение поглощало строку до конца, и ключ правее первого
-   * присваивания (`const c = { apiKey: … }`) не рассматривался вовсе. Граница
-   * значения — `expressionExtent`.
+   * The key, the operator and the expression up to the end of the statement. The expression is in a LOOKAHEAD:
+   * previously the match consumed the line to the end, and a key to the right of the first
+   * assignment (`const c = { apiKey: … }`) was not considered at all. The value
+   * boundary is `expressionExtent`.
    */
   private static readonly ASSIGNMENT = new RegExp(
     String.raw`(?<kq>["'${CodeFallbacks.BT}]?)(?<![\p{L}\p{N}\p{M}_$.-])(?<key>[A-Za-z_][A-Za-z0-9_]*)\k<kq>\s*(?::\s*[A-Za-z_][\w.<>\[\]|, ]*?\s*=|:=|=>|:|=)(?!=)\s*(?=(?<expr>[^;\n]*))`,
@@ -30,7 +30,7 @@ export class CodeFallbacks {
   private static readonly GETTER =
     String.raw`\b(?:get|getenv|getEnv|get_env|getOrDefault|getString|getValue|fetch|env|config)\s*(?:<[^<>()\n]*>)?\s*\(`;
 
-  /** Формы литерала по умолчанию в выражении под секретным ключом. */
+  /** Default literal forms in an expression under a secret key. */
   private static readonly FORMS: readonly RegExp[] = [
     new RegExp(String.raw`(?:\?\?|\|\||\bor\b|\?:)\s*${CodeFallbacks.QUOTED}`, 'gu'),
     new RegExp(
@@ -47,19 +47,19 @@ export class CodeFallbacks {
     ),
   ];
 
-  /** Переменная окружения с секретным именем и литерал по умолчанию — под любым ключом. */
+  /** An environment variable with a secret name and a default literal, under any key. */
   private static readonly ENV_DEFAULT = new RegExp(
     String.raw`(?:process\.env|import\.meta\.env|Deno\.env|os\.environ|\bENV|\benv)(?:\.([A-Za-z_]\w*)|\[\s*["']([^"'\n]+)["']\s*\])\s*(?:\?\?|\|\||\bor\b)\s*${CodeFallbacks.QUOTED}`,
     'gu',
   );
 
-  /** Чтение настройки с секретным именем и литералом по умолчанию: `get('DB_PASSWORD', '…')`. */
+  /** Reading a setting with a secret name and a default literal: `get('DB_PASSWORD', '…')`. */
   private static readonly NAMED_GETTER = new RegExp(
     String.raw`${CodeFallbacks.GETTER}\s*${CodeFallbacks.QUOTED}\s*,\s*${CodeFallbacks.QUOTED}`,
     'gu',
   );
 
-  /** Дешёвая отсечка: без этих подстрок форм в строке нет. */
+  /** A cheap cutoff: without these substrings there are no forms in the line. */
   private static readonly HINT =
     /\?\?|\|\||\bor\b|\?:|default|get|env|fetch|config|unwrap|orElse|Buffer|bytes|hex|atob|decode/u;
 
@@ -68,13 +68,13 @@ export class CodeFallbacks {
       return;
     }
     const report = (key: string, quoted: string | undefined): void => {
-      // Подстановка внутри шаблона (`'${…}'`) — выражение, а не литерал: те же части, что у ключа.
+      // A substitution inside a template (`'${…}'`) is an expression, not a literal: the same parts as for a key.
       for (const value of literalParts((quoted ?? '').slice(1, -1))) {
         if (isLiteralSecret(value, placeholders)) {
           sink.add(
             key,
             'fallback-literal',
-            `${key} — литерал по умолчанию длиной ${[...value].length}`,
+            `${key}: a default literal of length ${[...value].length}`,
             value,
           );
         }
@@ -82,7 +82,7 @@ export class CodeFallbacks {
     };
     for (const match of line.matchAll(CodeFallbacks.ASSIGNMENT)) {
       const key = match.groups?.key ?? '';
-      // Тернарный оператор (`flag ? 'token' : 'modifier'`) — не пара ключ–значение.
+      // A ternary operator (`flag ? 'token' : 'modifier'`) is not a key–value pair.
       if (!isSecretKey(key) || line.slice(0, match.index).trimEnd().endsWith('?')) {
         continue;
       }

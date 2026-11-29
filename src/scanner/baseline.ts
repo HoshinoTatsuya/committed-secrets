@@ -4,20 +4,20 @@ import { readJson } from './read-json';
 import type { ReportedFinding } from './reported-finding.type';
 
 /**
- * Базовая линия — принятые находки ОТПЕЧАТКАМИ (файл, ключ, отпечаток
- * значения): гейт включается в репозитории с историей и падает только на
- * НОВЫХ находках. Значений в файле нет. Запись без находки — не отказ (линия
- * для того и есть, чтобы убывать), но о ней говорится.
+ * The baseline is accepted findings as FINGERPRINTS (file, key, fingerprint of the
+ * value): the gate is enabled in a repository with history and fails only on
+ * NEW findings. There are no values in the file. An entry without a finding is not a refusal (the baseline
+ * exists to shrink), but it is mentioned.
  */
 export class Baseline {
   public static readonly VERSION = 1;
 
-  /** Ключ записи: файл, ключ находки, отпечаток. */
+  /** The entry key: file, finding key, fingerprint. */
   public static keyOf(file: string, key: string, fingerprint: string): string {
     return `${file}\0${key}\0${fingerprint}`;
   }
 
-  /** Записи линии со счётом (одинаковые значения под одним ключом — несколько записей). */
+  /** Baseline entries with a count (identical values under one key are several entries). */
   public static load(source: ConfigSource, path: string): Map<string, number> {
     const document = readJson(source, path);
     const findings = (document as { version?: unknown; findings?: unknown } | null)?.findings;
@@ -28,7 +28,7 @@ export class Baseline {
       !Array.isArray(findings)
     ) {
       throw new GateBrokenError(
-        `${path}: ожидалась базовая линия { "version": ${Baseline.VERSION}, "findings": [...] }`,
+        `${path}: expected a baseline { "version": ${Baseline.VERSION}, "findings": [...] }`,
       );
     }
     const entries = new Map<string, number>();
@@ -40,7 +40,7 @@ export class Baseline {
         typeof record.fingerprint !== 'string' ||
         !/^[0-9a-f]{32}$/u.test(record.fingerprint)
       ) {
-        throw new GateBrokenError(`${path}: запись #${index} — не { file, key, fingerprint }`);
+        throw new GateBrokenError(`${path}: entry #${index} is not { file, key, fingerprint }`);
       }
       const key = Baseline.keyOf(record.file, record.key, record.fingerprint);
       entries.set(key, (entries.get(key) ?? 0) + 1);
@@ -48,7 +48,7 @@ export class Baseline {
     return entries;
   }
 
-  /** Текст файла линии: записи отсортированы — дифф правки линии читается. */
+  /** The baseline file text: entries are sorted, so a diff of a baseline edit is readable. */
   public static serialize(findings: readonly ReportedFinding[]): string {
     const entries = findings
       .map(({ file, key, fingerprint }) => ({ file, key, fingerprint }))

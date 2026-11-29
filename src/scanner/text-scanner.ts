@@ -19,56 +19,56 @@ import type { ShellToken } from './shell-token.type';
 import { ShellWords } from './shell-words';
 
 /**
- * Сканер текста одного файла. Построчный, но со СТРУКТУРОЙ, которая
- * переходит через строки: блок кода Markdown, блок YAML `|`, список YAML
- * (аргументы команды по строке), пара `name:`/`value:` (env Kubernetes),
- * `encryptedData` SealedSecret (зашифровано — не находка).
+ * A text scanner for one file. Line by line, but with a STRUCTURE that
+ * carries across lines: a Markdown code block, a YAML `|` block, a YAML list
+ * (command arguments line by line), a `name:`/`value:` pair (Kubernetes env),
+ * SealedSecret `encryptedData` (encrypted, not a finding).
  */
 export class TextScanner {
-  /** Ключ находки «пароль в адресе» в перечне фикстур. */
-  public static readonly URL_FINDING_KEY = 'адрес';
+  /** The finding key of "a password in a URL" in the fixture list. */
+  public static readonly URL_FINDING_KEY = 'url';
 
-  /** Разрыв строки: те же разделители, что у `str.splitlines()` Python, — номера строк совпадают. */
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: те же разделители строк, что у splitlines Python (\x1c–\x1e, \x85)
+  /** A line break: the same separators as Python `str.splitlines()`, so line numbers match. */
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the same line separators as Python splitlines (\x1c–\x1e, \x85)
   private static readonly LINE_BREAK = /\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]/u;
 
-  /** Граница блока кода Markdown и язык блока (`​```ts`, `~~~ yaml`). */
+  /** A Markdown code block boundary and the block language (`​```ts`, `~~~ yaml`). */
   private static readonly FENCE = /^\s*(`{3,}|~{3,})\s*([\w+#.-]*)/u;
 
   private static readonly BLOCK_INDICATOR = /^[|>][+-]?\d?$/u;
 
-  /** Строка-комментарий кода или конфигурации. */
+  /** A comment line of code or configuration. */
   private static readonly COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*|#|--|<!--)/u;
 
   /**
-   * Колонка SQL (`secrets.id`) значением квалифицированного ключа
-   * (`secret_state.secret_id = secrets.id`) — сравнение колонок, а не секрет.
+   * An SQL column (`secrets.id`) as the value of a qualified key
+   * (`secret_state.secret_id = secrets.id`) is a comparison of columns, not a secret.
    */
   private static readonly COLUMN_REFERENCE = /^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/u;
 
-  /** Хэш (MD5, SHA-1, SHA-256) — вид значения в `@example` документации. */
+  /** A hash (MD5, SHA-1, SHA-256) is a value kind in documentation `@example`. */
   private static readonly HEX_DIGEST = /^(?:[0-9a-f]{32}|[0-9a-f]{40}|[0-9a-f]{64})$/iu;
 
   /**
-   * Пароль адреса в комментарии-примере, который сам говорит «заглушка»:
-   * `postgres://user:secret@host`. В коде тот же адрес — находка.
+   * A URL password in an example comment that itself says "placeholder":
+   * `postgres://user:secret@host`. In code the same URL is a finding.
    */
   private static readonly EXAMPLE_PASSWORD =
     /^(?:my|your|db|app|user)?(?:pass|passw(?:or)?d|pwd|secret|s3cret|changeme|example|test)\d{0,3}$/iu;
 
-  /** Пароль адреса, оборванный многоточием (`user:xn--...@host`), — пропуск в примере, а не значение. */
+  /** A URL password cut off with an ellipsis (`user:xn--...@host`) is an omission in an example, not a value. */
   private static readonly ELIDED = /(?:\.{3}|…)$/u;
 
   /**
-   * Идентификатор SQL в кавычках, за которым идёт колонка: `"таблица"."колонка"`
-   * или `"таблица".колонка` (не вызов метода `"…".trim()`). Значение — ссылка на
-   * колонку, а не строковый литерал.
+   * A quoted SQL identifier followed by a column: `"table"."column"`
+   * or `"table".column` (not a method call `"…".trim()`). The value is a reference to
+   * a column, not a string literal.
    */
   private static readonly SQL_IDENTIFIER = /^[a-z_][a-z0-9_]*$/u;
 
   private static readonly SQL_COLUMN_AFTER = /^\.(?:"[a-z_][a-z0-9_]*"|[a-z_][a-z0-9_]*(?![\w$(]))/u;
 
-  /** Тег JSDoc в начале строки комментария: `* @example`, `/** @returns`. */
+  /** A JSDoc tag at the start of a comment line: `* @example`, `/** @returns`. */
   private static readonly DOC_TAG = /^\s*(?:\/\*\*?|\*)\s*@([A-Za-z]+)/u;
 
   private readonly kind: FileKind;
@@ -80,38 +80,38 @@ export class TextScanner {
   private fence: string | null = null;
 
   /**
-   * Блок кода Markdown на языке программирования (`​```ts`, `​```python`): строки
-   * судятся как код, а не как конфигурация. Прежде любой блок был YAML: литерал
-   * по умолчанию в коде (`?? '…'`) не искался, а аннотация типа под секретным
-   * ключом (`apiKey: CustomToken`) была находкой.
+   * A Markdown code block in a programming language (`​```ts`, `​```python`): lines
+   * are judged as code, not as configuration. Previously any block was YAML: a default
+   * literal in code (`?? '…'`) was not searched for, and a type annotation under a secret
+   * key (`apiKey: CustomToken`) was a finding.
    */
   private codeFence = false;
 
   /**
-   * `value:` выше `name:` в элементе env (`- value: …` / `  name: DB_PASSWORD`):
-   * значение ждёт имени в той же колонке.
+   * `value:` above `name:` in an env item (`- value: …` / `  name: DB_PASSWORD`):
+   * the value waits for a name in the same column.
    */
   private pendingValue: { value: string; column: number; line: number } | null = null;
 
-  /** Ключ кода без значения в строке (`const dbPassword =`): литерал — на следующей. */
+  /** A code key without a value on the line (`const dbPassword =`): the literal is on the next one. */
   private pendingCodeKey: string | null = null;
 
-  /** Блок YAML `ключ: |`: ключ, отступ ключа, строки значения. */
+  /** A YAML `key: |` block: the key, the key indentation, the value lines. */
   private block: { key: string; indent: number; values: Array<{ line: number; text: string }> } | null = null;
 
-  /** Отступ `encryptedData:` — всё глубже зашифровано. */
+  /** The `encryptedData:` indentation: everything deeper is encrypted. */
   private encryptedIndent: number | null = null;
 
-  /** `- name: DB_PASSWORD`: ждём `value:` в той же колонке. */
+  /** `- name: DB_PASSWORD`: wait for `value:` in the same column. */
   private pendingName: { key: string; column: number } | null = null;
 
-  /** Список YAML (`command:` построчно) как слова одной команды. */
+  /** A YAML list (`command:` line by line) as the words of one command. */
   private list: { indent: number; tokens: ShellToken[] } | null = null;
 
   /**
-   * Строка — в разделе `@example` комментария: от тега до следующего тега
-   * или конца комментария. Пример вызова идёт блоком кода через несколько
-   * строк после тега, а не на строке самого тега.
+   * The line is in the `@example` section of a comment: from the tag to the next tag
+   * or the end of the comment. A call example comes as a code block a few
+   * lines after the tag, not on the tag line itself.
    */
   private example = false;
 
@@ -141,7 +141,7 @@ export class TextScanner {
     const structured = this.kind.yaml || (fenced && !this.codeFence);
     this.trackExample(line);
     if (!structured || this.structure(line, index, sink)) {
-      // В прозе Markdown «Пароль:» и строка в кавычках ниже — текст, а не присваивание.
+      // In Markdown prose "Password:" and the quoted string below are text, not an assignment.
       if (!config && (!this.kind.markdown || this.codeFence)) {
         this.continuedLiteral(line, sink);
       }
@@ -164,13 +164,13 @@ export class TextScanner {
     }
     this.shapes(line, index, sink);
     this.findings.push(...sink.findings);
-    // Конец комментария закрывает и раздел `@example`.
+    // The end of a comment also closes the `@example` section.
     if (line.includes('*/')) {
       this.example = false;
     }
   }
 
-  /** Раздел `@example`: открывает тег `@example`, закрывают другой тег, строка вне комментария, конец комментария. */
+  /** The `@example` section: opened by the `@example` tag, closed by another tag, a line outside the comment, the end of the comment. */
   private trackExample(line: string): void {
     if (!this.isComment(line)) {
       this.example = false;
@@ -182,7 +182,7 @@ export class TextScanner {
     }
   }
 
-  /** Граница блока кода Markdown: ``` или ~~~, закрывает тот же знак не короче открывшего. */
+  /** A Markdown code block boundary: ``` or ~~~, closed by the same character, no shorter than the opening one. */
   private toggleFence(line: string): boolean {
     const fence = TextScanner.FENCE.exec(line);
     const marker = fence?.[1];
@@ -205,9 +205,9 @@ export class TextScanner {
   }
 
   /**
-   * Структура YAML через строки. `false` — строка целиком принадлежит
-   * структуре (продолжение блока, зашифрованное значение): правила
-   * «ключ–значение» к ней не применяются, формы токенов — применяются.
+   * YAML structure across lines. `false` means the line belongs entirely to the
+   * structure (a block continuation, an encrypted value): the
+   * "key–value" rules do not apply to it, the token forms do.
    */
   private structure(line: string, index: number, sink: LineSink): boolean {
     const trimmed = line.trim();
@@ -237,13 +237,13 @@ export class TextScanner {
       if (value !== null && (value[1] as string).length === this.pendingName.column) {
         const scalar = TextScanner.scalar(value[2] as string);
         if (TextScanner.BLOCK_INDICATOR.test(scalar)) {
-          // `value: |` — значение блоком на следующих строках, а не строка «|».
+          // `value: |` is a value as a block on the next lines, not the string "|".
           if (isSecretKey(this.pendingName.key)) {
             this.block = { key: this.pendingName.key, indent, values: [] };
           }
         } else if (isSecretKey(this.pendingName.key)) {
-          // Только секретное имя: `- name: IMAGE_TAG` / `value: a1b2c3d4…` — не секрет
-          // (прежде любое значение от 8 символов под любым именем было находкой).
+          // Only a secret name: `- name: IMAGE_TAG` / `value: a1b2c3d4…` is not a secret
+          // (previously any value of 8 characters or more under any name was a finding).
           this.judgeLiteral(this.pendingName.key, scalar, sink);
         }
       }
@@ -251,7 +251,7 @@ export class TextScanner {
         this.pendingName = null;
       }
     }
-    // Элемент списка начинается заново — значение без имени к нему уже не относится.
+    // A list item starts anew: a value without a name no longer belongs to it.
     if (this.pendingValue !== null && !blank && indent < this.pendingValue.column && !/^\s*-\s/u.test(line)) {
       this.pendingValue = null;
     }
@@ -260,7 +260,7 @@ export class TextScanner {
       const column = (name[1] as string).length;
       const key = name[2] as string;
       if (this.pendingValue !== null && this.pendingValue.column === column) {
-        // Значение было выше имени: находка — на строке значения; пара закрыта в любом случае.
+        // The value was above the name: the finding is on the value line; the pair is closed in any case.
         if (isSecretKey(key)) {
           const valueSink = new LineSink(this.shown, this.pendingValue.line + 1);
           this.judgeLiteral(key, this.pendingValue.value, valueSink);
@@ -284,11 +284,11 @@ export class TextScanner {
     return true;
   }
 
-  /** Элемент списка YAML — слово команды; список — одна команда. */
+  /** A YAML list item is a word of a command; the list is one command. */
   private listItem(line: string, sink: LineSink, blank: boolean): void {
     const item = /^(\s*)-\s+(.*)$/u.exec(line);
     const value = item?.[2]?.trim() ?? '';
-    // Отображение (`- name: x`) или вложенная коллекция — не слово команды.
+    // A mapping (`- name: x`) or a nested collection is not a command word.
     if (item === null || /^[[{]/u.test(value) || /^[^'"\s]*:(?:\s|$)/u.test(value)) {
       if (!blank) {
         this.list = null;
@@ -303,8 +303,8 @@ export class TextScanner {
       this.list = { indent, tokens: [token] };
     }
     CommandRules.evaluate(this.list.tokens, sink, this.placeholders, this.list.tokens.length - 1);
-    // `- "redis-cli -a … ping"` после `- sh` / `- -c`: элемент в кавычках — сама команда, как в
-    // exec-форме. Без кавычек строку целиком уже разобрал `commands` (скрипт CI `- docker build …`).
+    // `- "redis-cli -a … ping"` after `- sh` / `- -c`: a quoted item is the command itself, as in
+    // the exec form. Without quotes the whole line has already been parsed by `commands` (a CI script `- docker build …`).
     if (token.literal && /^(["']).*\1$/u.test(value) && /\s/u.test(token.text)) {
       for (const segment of ShellWords.segments(token.text)) {
         CommandRules.evaluate(segment, sink, this.placeholders);
@@ -312,7 +312,7 @@ export class TextScanner {
     }
   }
 
-  /** Комментарий кода или конфигурации; в Markdown `#` и `*` — разметка, а не комментарий. */
+  /** A comment of code or configuration; in Markdown `#` and `*` are markup, not a comment. */
   private isComment(line: string): boolean {
     return !this.kind.markdown && TextScanner.COMMENT_LINE.test(line);
   }
@@ -320,7 +320,7 @@ export class TextScanner {
   private closeBlock(): void {
     const block = this.block;
     this.block = null;
-    // Значение в блоке — одна строка; многострочный блок — текст, а не значение секрета.
+    // A value in a block is one line; a multi-line block is text, not a secret value.
     if (block?.values.length === 1) {
       const [only] = block.values as [{ line: number; text: string }];
       const sink = new LineSink(this.shown, only.line + 1);
@@ -335,20 +335,20 @@ export class TextScanner {
       const key = match.groups?.key ?? '';
       const groups = match.groups ?? {};
       let value = TextScanner.unescape(groups, config);
-      // Заголовок авторизации без кавычек в конфигурации — до конца строки: схема и токен через пробел.
+      // An authorization header without quotes in configuration runs to the end of the line: the scheme and the token separated by a space.
       if (config && groups.bare !== undefined && /authorization/iu.test(key)) {
         const start = (match.index ?? 0) + match[0].length - groups.bare.length;
-        // Схема и одно слово после неё; хвост прозы (`<ключ>).` в комментарии) — не часть значения.
+        // The scheme and one word after it; the tail of prose (`<key>).` in a comment) is not part of the value.
         value = (/^\S+(?:[ \t]+\S+)?/u.exec(line.slice(start))?.[0] ?? '').replace(/[).,;:]+$/u, '');
       }
-      // Тернарный оператор (`flag ? 'token' : 'modifier'`) — не пара ключ–значение.
+      // A ternary operator (`flag ? 'token' : 'modifier'`) is not a key–value pair.
       if (line.slice(0, match.index).trimEnd().endsWith('?')) {
         continue;
       }
       if (key.includes('.') && groups.bare !== undefined && TextScanner.COLUMN_REFERENCE.test(value)) {
         continue;
       }
-      // `= "таблица"."колонка"` — колонка SQL в кавычках, а не строка.
+      // `= "table"."column"` is a quoted SQL column, not a string.
       if (
         (groups.dq !== undefined || groups.sq !== undefined) &&
         TextScanner.SQL_IDENTIFIER.test(value) &&
@@ -356,8 +356,8 @@ export class TextScanner {
       ) {
         continue;
       }
-      // Хэш в разделе `@example` документации (`@example secretId: 'e3b0c442…'` или в
-      // блоке кода через несколько строк после тега) — пример вида значения.
+      // A hash in the `@example` section of documentation (`@example secretId: 'e3b0c442…'` or in
+      // a code block a few lines after the tag) is an example of a value kind.
       if (
         this.isComment(line) &&
         (line.includes('@example') || this.example) &&
@@ -371,8 +371,8 @@ export class TextScanner {
         }
         continue;
       }
-      // Заголовок авторизации — секрет только по ФОРМЕ значения (`Bearer <токен>`):
-      // слово «auth» в имени ключа само по себе давало шум (`IClientAuth: 'interface'`).
+      // An authorization header is a secret only by the SHAPE of the value (`Bearer <token>`):
+      // the word "auth" in a key name by itself gave noise (`IClientAuth: 'interface'`).
       if (
         /authorization/iu.test(key) &&
         wordsOf(key).includes('authorization') &&
@@ -380,8 +380,8 @@ export class TextScanner {
       ) {
         Base64Credentials.judgeAuthorization(key, value, sink, this.placeholders);
       } else if (key === '_auth' && Base64Credentials.decode(value) !== null) {
-        // `_auth` .npmrc — base64 «логин:пароль»: судится по содержимому, как `auth`
-        // (заглушка `user:password` — не находка); не base64 — литералом ниже.
+        // `_auth` in .npmrc is base64 "login:password": judged by the content, like `auth`
+        // (the placeholder `user:password` is not a finding); not base64 means judged as a literal below.
         Base64Credentials.judgeKey(key, value, sink, this.placeholders);
       } else if (isSecretKey(key)) {
         this.judgeLiteral(key, value, sink);
@@ -392,9 +392,9 @@ export class TextScanner {
   }
 
   /**
-   * Литерал на строке после ключа (`const dbPassword =` / `password:` и с новой
-   * строки `"…",` — перенос форматтера). Ключ без значения запоминается, литерал
-   * судится на следующей непустой строке, если строка — только он.
+   * A literal on the line after the key (`const dbPassword =` / `password:` and on a new
+   * line `"…",`, a formatter line break). A key without a value is remembered, the literal
+   * is judged on the next non-empty line if the line is only that literal.
    */
   private continuedLiteral(line: string, sink: LineSink): void {
     const trimmed = line.trim();
@@ -422,7 +422,7 @@ export class TextScanner {
     }
   }
 
-  /** Значение группы: экранированная кавычка — часть значения (`\"` в коде и в «"…"», `''` в «'…'» YAML). */
+  /** A group value: an escaped quote is part of the value (`\"` in code and in "\"…\"", `''` in '…' YAML). */
   private static unescape(groups: Record<string, string | undefined>, config: boolean): string {
     if (groups.sq !== undefined) {
       return config ? groups.sq.replace(/''/gu, "'") : groups.sq.replace(/\\(["'`\\])/gu, '$1');
@@ -443,17 +443,17 @@ export class TextScanner {
   }
 
   /**
-   * Командная строка: в конфигурации — строка целиком, в прозе Markdown —
-   * встроенный код, в коде — содержимое строковых литералов с пробелом
-   * (`execSync('curl -u …')`); везде — массивы (exec-форма).
+   * A command line: in configuration the whole line, in Markdown prose
+   * inline code, in code the content of string literals with a space
+   * (`execSync('curl -u …')`); everywhere arrays (the exec form).
    */
   private commands(line: string, config: boolean, sink: LineSink): void {
     const sources: string[] = [];
     if (config) {
       sources.push(line);
     } else if (this.kind.markdown) {
-      // В прозе команда — только во встроенном коде (`redis-cli -a …`): пара без
-      // кавычек в тексте — проза, как и прежде.
+      // In prose a command is only in inline code (`redis-cli -a …`): a pair without
+      // quotes in the text is prose, as before.
       for (const span of line.matchAll(/`([^`\n]+)`/gu)) {
         sources.push(span[1] ?? '');
       }
@@ -474,7 +474,7 @@ export class TextScanner {
     if (line.includes('[')) {
       for (const array of ShellWords.arrays(line, config)) {
         CommandRules.evaluate(array, sink, this.placeholders);
-        // `["sh", "-c", "redis-cli -a … ping"]`, `["CMD-SHELL", "…"]`: элемент — сама команда.
+        // `["sh", "-c", "redis-cli -a … ping"]`, `["CMD-SHELL", "…"]`: the item is the command itself.
         for (const item of array) {
           if (item.literal && /\s/u.test(item.text)) {
             for (const segment of ShellWords.segments(item.text)) {
@@ -486,7 +486,7 @@ export class TextScanner {
     }
   }
 
-  /** Формы, не зависящие от ключа: токены, base64 PEM, пароль в адресе, закрытые ключи. */
+  /** Forms independent of the key: tokens, base64 PEM, a password in a URL, private keys. */
   private shapes(line: string, index: number, sink: LineSink): void {
     for (const { kind, hints, pattern } of KNOWN_TOKEN_SHAPES) {
       if (!hints.some((hint) => line.includes(hint))) {
@@ -497,15 +497,15 @@ export class TextScanner {
           continue;
         }
         sink.add(
-          `токен ${kind}`,
+          `token ${kind}`,
           `token-${kind.toLowerCase().replaceAll(' ', '-')}`,
-          `токен ${kind} — литерал длиной ${codePoints(match[0])}`,
+          `token ${kind}: a literal of length ${codePoints(match[0])}`,
           match[0],
         );
       }
     }
     Base64Credentials.pemShapes(line, sink);
-    // Пароль в адресе — литерал любой длины: трёхбуквенный пароль — тоже пароль.
+    // A password in a URL is a literal of any length: a three-letter password is a password too.
     for (const match of line.includes('://') ? line.matchAll(URL_PASSWORD) : []) {
       const user = /:\/\/([^:/@]*):/u.exec(match[0])?.[1] ?? '';
       for (const part of literalParts(match.groups?.val ?? '')) {
@@ -515,26 +515,26 @@ export class TextScanner {
           sink.add(
             TextScanner.URL_FINDING_KEY,
             'url-password',
-            `пароль в адресе — литерал длиной ${codePoints(part)}`,
+            `password in a URL: a literal of length ${codePoints(part)}`,
             part,
           );
         }
       }
     }
-    // Отпечаток ключа — по первой строке тела: заголовок одинаков у всех ключей.
+    // The key fingerprint is by the first body line: the header is the same for all keys.
     const body = this.lines[index + 1] ?? '';
     if (!line.includes('-----BEGIN')) {
       return;
     }
     if (PEM_PRIVATE.test(line)) {
-      sink.add('PEM', 'private-key', 'закрытый ключ PEM', `${line}\n${body}`, false);
+      sink.add('PEM', 'private-key', 'PEM private key', `${line}\n${body}`, false);
     }
     if (PGP_PRIVATE.test(line)) {
-      sink.add('PGP', 'private-key', 'закрытый ключ PGP', `${line}\n${body}`, false);
+      sink.add('PGP', 'private-key', 'PGP private key', `${line}\n${body}`, false);
     }
   }
 
-  /** Скаляр YAML без кавычек. */
+  /** A YAML scalar without quotes. */
   private static scalar(text: string): string {
     const value = text.trim().replace(/\s+#.*$/u, '');
     const quoted = /^(["'])(.*)\1$/u.exec(value);

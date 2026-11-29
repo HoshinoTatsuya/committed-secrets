@@ -1,6 +1,6 @@
 {
   "name": "@hoshinotatsuya/committed-secrets",
-  "version": "0.6.3",
+  "version": "0.7.0",
   "description": "Gate that keeps literal secrets out of committed files: keys of any shape, command lines, base64 credentials, known token formats and URLs with passwords, for CI, commit hooks and history audits; values are never printed.",
   "keywords": [
     "secrets",

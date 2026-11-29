@@ -1,4 +1,4 @@
-/** Файл выборки: путь относительно корня, содержимое и коммит (скан истории). */
+/** A sample file: the path relative to the root, the content and the commit (a history scan). */
 export interface RepositoryFile {
   readonly path: string;
   readonly data: Buffer;

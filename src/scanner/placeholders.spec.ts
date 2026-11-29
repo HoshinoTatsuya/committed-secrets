@@ -2,12 +2,12 @@ import { GateHarness } from '../testing/gate-harness';
 import { BUILT_IN_PLACEHOLDERS, URL_PLACEHOLDERS } from './secret-rules';
 
 /**
- * Заглушки молчат — иначе гейт шумит на `changeme` и `<password>`, и его
- * отключают. Каждая встроенная заглушка проверяется сама по себе (мутант,
- * снявший одну, краснеет), и рядом — то же значение с хвостом: заглушка —
- * полное совпадение, а не префикс.
+ * Placeholders are silent, otherwise the gate makes noise on `changeme` and `<password>`, and it
+ * gets turned off. Every built-in placeholder is checked by itself (a mutant
+ * that removed one goes red), and next to it is the same value with a tail: a placeholder is
+ * a full match, not a prefix.
  */
-/** Список — свой, а не импорт модуля: мутант, снявший заглушку, снял бы и её проверку. */
+/** Our own list, not an import of the module: a mutant that removed a placeholder would remove its check too. */
 const BUILT_IN = [
   'changeme',
   'placeholder',
@@ -22,14 +22,14 @@ const BUILT_IN = [
 ];
 const URL_ONLY = ['pass', 'pwd', 'pw', 'user', 'password'];
 
-describe('встроенные заглушки', () => {
+describe('built-in placeholders', () => {
   let root = '';
   const lines: Array<[line: string, flagged: boolean]> = [];
 
   beforeAll(() => {
     root = GateHarness.tempDir('secrets-placeholders-');
     for (const placeholder of BUILT_IN) {
-      // Короче порога литерала заглушка молчит и без списка — её держит адрес.
+      // Shorter than the literal threshold a placeholder is silent even without the list: the URL holds it.
       if ([...placeholder].length >= 8) {
         lines.push([`DB_PASSWORD=${placeholder}`, false]);
         lines.push([`DB_PASSWORD=${placeholder.toUpperCase()}`, false]);
@@ -43,7 +43,7 @@ describe('встроенные заглушки', () => {
     for (const shape of ['<password>', 'xxx', 'XXXX', '***', '...', '…']) {
       lines.push([`DATABASE_URL=postgres://app:${shape}@db:5432/app`, false]);
     }
-    // Форма заглушки — целиком: с хвостом или приставкой это значение.
+    // The placeholder shape is whole: with a tail or a prefix it is a value.
     for (const shape of ['<pw>abc', 'abc<pw>', 'x', 'xx', '*', '**', '.', '..', 'a…']) {
       lines.push([`DATABASE_URL=postgres://app:${shape}@db:5432/app`, true]);
     }
@@ -55,16 +55,16 @@ describe('встроенные заглушки', () => {
     GateHarness.remove(root);
   });
 
-  it('словари модуля совпадают с проверяемыми здесь', () => {
+  it('the module dictionaries match the ones checked here', () => {
     expect([...BUILT_IN_PLACEHOLDERS].sort()).toEqual([...BUILT_IN].sort());
     expect([...URL_PLACEHOLDERS].sort()).toEqual([...URL_ONLY].sort());
   });
 
-  it('выборка не выродилась: рядом с заглушками — находки', () => {
+  it('the sample did not degenerate: next to the placeholders there are findings', () => {
     expect(lines.filter(([, flagged]) => flagged).length).toBeGreaterThan(10);
   });
 
-  it('находки — ровно строки с хвостом, заглушки молчат', () => {
+  it('the findings are exactly the lines with a tail, placeholders are silent', () => {
     const result = GateHarness.run([`${root}/prod.env`], root);
     const expected = lines.flatMap(([, flagged], index) => (flagged ? [`prod.env:${index + 1}`] : []));
 

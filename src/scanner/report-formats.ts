@@ -7,18 +7,18 @@ import type { GateReport } from './gate-report.type';
 import { RULE_CATALOG } from './rule-catalog.constant';
 
 /**
- * Машинные форматы отчёта: собственный JSON, SARIF 2.1.0 (интерфейс
- * GitHub/GitLab/IDE) и отчёт GitLab Secret Detection (находки в MR). Поля
- * перечислены явно: значения секрета в находке нет, и ни один формат не
- * выводит объект находки целиком.
+ * Machine report formats: our own JSON, SARIF 2.1.0 (the GitHub/GitLab/IDE
+ * interface) and the GitLab Secret Detection report (findings in an MR). The fields
+ * are listed explicitly: a finding holds no secret value, and no format
+ * outputs a finding object as a whole.
  */
 export class ReportFormats {
   public static readonly NAME = 'committed-secrets';
 
-  /** Версия схемы отчёта GitLab Secret Detection. */
+  /** The GitLab Secret Detection report schema version. */
   public static readonly GITLAB_SCHEMA = '15.2.1';
 
-  /** Версия пакета: из package.json рядом со сборкой. */
+  /** The package version: from the package.json next to the build. */
   public static version(): string {
     return (
       JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf8')) as { version: string }
@@ -36,7 +36,7 @@ export class ReportFormats {
   }
 
   private static ruleText(rule: string): string {
-    return RULE_CATALOG[rule] ?? (rule.startsWith('token-') ? `Токен по форме (${rule.slice(6)})` : rule);
+    return RULE_CATALOG[rule] ?? (rule.startsWith('token-') ? `Token by shape (${rule.slice(6)})` : rule);
   }
 
   private static json(report: GateReport): object {

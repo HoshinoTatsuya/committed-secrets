@@ -1,17 +1,17 @@
 import { scanText } from './scan-text';
 
 /**
- * Корпус форм утечки: 36 форм, которые находкой быть обязаны, и 12 форм,
- * которые находкой быть не должны (заглушки, подстановки, правильное
- * хранение). У КАЖДОЙ формы пара: «находит» — с поддельным секретом, «не
- * трогает» — та же форма с заглушкой, подстановкой или зашифрованным
- * значением. Без второй половины форма проверяла бы «краснеет на всём».
+ * A corpus of leak forms: 36 forms that must be a finding, and 12 forms
+ * that must not be a finding (placeholders, substitutions, proper
+ * storage). EVERY form has a pair: "finds" with a fake secret, "does not
+ * touch" with the same form with a placeholder, a substitution or an encrypted
+ * value. Without the second half a form would check "red on everything".
  *
- * Значения собираются в рантайме: литерал в этом файле нашёл бы сам гейт.
+ * The values are assembled at runtime: a literal in this file would be found by the gate itself.
  */
 const j = (...parts: string[]): string => parts.join('');
 const b64 = (text: string): string => Buffer.from(text).toString('base64');
-/** Поддельное значение с энтропией. */
+/** A fake value with entropy. */
 const R = j('Zq8vR2mT7x', 'Lp4Kd9Wn3B', 'c6Hf1Jy5Ug0Q');
 const TAIL = j('aB3dE5fG7h', 'J9kL1mN2pQ', '4rS6tU8vW0xY2z4A');
 const PEM_HEAD = (kind: string): string => j('-----BEGIN ', kind, 'PRIVATE KEY-----');
@@ -19,92 +19,92 @@ const PEM_HEAD = (kind: string): string => j('-----BEGIN ', kind, 'PRIVATE KEY--
 interface Form {
   readonly name: string;
   readonly path: string;
-  /** Текст с секретом и ключ находки (ровно одна находка). */
+  /** A text with a secret and the finding key (exactly one finding). */
   readonly found: string;
   readonly key: string;
-  /** Та же форма без секрета — ни одной находки. */
+  /** The same form without a secret: not a single finding. */
   readonly quiet: string;
 }
 
-/** 36 форм, найденных корпусом аудита; пропуски версии 0.4.0 отмечены. */
+/** 36 forms found by the audit corpus; the misses of version 0.4.0 are marked. */
 const LEAKS: Form[] = [
   {
-    name: 'AWS secret в .env',
+    name: 'AWS secret in .env',
     path: 'deploy/a.env',
     found: `AWS_SECRET_ACCESS_KEY=${R}abcd1234`,
     key: 'AWS_SECRET_ACCESS_KEY',
     quiet: 'AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}',
   },
   {
-    name: 'AWS id в коде',
+    name: 'AWS id in code',
     path: 'src/aws.ts',
     found: `const id = '${j('AKIA', 'Q3N7XZ2LK5PMW8RT')}';`,
-    key: 'токен AWS',
+    key: 'token AWS',
     quiet: `const id = '${j('AKIA', 'Q3N7XZ2LK5PMW8')}';`,
   },
   {
-    name: 'GitLab в адресе git',
+    name: 'GitLab in a git URL',
     path: 'ci/x.sh',
     found: `git clone https://oauth2:${j('glpat-', 'aB3dE5fG7hJ9kL1mN2pQ')}@gitlab.example.com/r.git`,
-    key: 'токен GitLab',
+    key: 'token GitLab',
     quiet: 'git clone https://oauth2:${GITLAB_TOKEN}@gitlab.example.com/r.git',
   },
   {
-    name: 'GitHub в export',
+    name: 'GitHub in export',
     path: 'ci/x.sh',
     found: `export GITHUB_TOKEN=${j('ghp_', TAIL)}`,
     key: 'GITHUB_TOKEN',
     quiet: 'export GITHUB_TOKEN="$(cat /run/secrets/gh)"',
   },
   {
-    name: 'Slack в коде',
+    name: 'Slack in code',
     path: 'src/slack.ts',
     found: `const t = '${j('xoxb-', '123456789012-1234567890123-', 'aB3dE5fG7hJ9kL1mN2pQ4rS')}';`,
-    key: 'токен Slack',
+    key: 'token Slack',
     quiet: 'const t = process.env.SLACK_TOKEN;',
   },
-  // Пропуск 0.4.0: хвост короче 24.
+  // A 0.4.0 miss: the tail is shorter than 24.
   {
     name: 'Stripe sk_live_',
     path: 'src/pay.ts',
     found: `stripe('${j('sk_', 'live_', 'aB3dE5fG7hJ9kL1mN2pQ4rS')}')`,
-    key: 'токен Stripe',
+    key: 'token Stripe',
     quiet: `stripe('${j('sk_', 'test_', 'aB3dE5fG7hJ9kL1mN2pQ4rS')}')`,
   },
   {
     name: 'Google API',
     path: 'src/g.ts',
     found: `key: '${j('AIza', 'SyA1bC2dE3fG4hI5jK6lM7nO8pQ9rS0tU1v')}'`,
-    key: 'токен Google',
+    key: 'token Google',
     quiet: 'key: process.env.GOOGLE_KEY',
   },
   {
-    name: 'ключ OpenSSH',
+    name: 'OpenSSH key',
     path: 'deploy/id_rsa',
     found: `${PEM_HEAD('OPENSSH ')}\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQ\n-----END OPENSSH PRIVATE KEY-----`,
     key: 'PEM',
     quiet: '-----BEGIN OPENSSH PUBLIC KEY-----\nAAAAB3NzaC1yc2E\n-----END OPENSSH PUBLIC KEY-----',
   },
   {
-    name: 'ключ RSA',
+    name: 'RSA key',
     path: 'deploy/k.pem',
     found: `${PEM_HEAD('RSA ')}\nMIIEpAIBAAKCAQEA1b2C3d4E5f6G7h8I9j0K\n-----END RSA PRIVATE KEY-----`,
     key: 'PEM',
     quiet: '-----BEGIN CERTIFICATE-----\nMIIEpAIBAAKCAQEA1b2C3d4E5f6G7h8I9j0K\n-----END CERTIFICATE-----',
   },
   {
-    name: 'пароль в адресе БД',
+    name: 'a password in a DB URL',
     path: 'src/db.ts',
     found: `const url = 'postgres://app:${R}@db.internal:5432/app';`,
-    key: 'адрес',
+    key: 'url',
     quiet: 'const url = `postgres://app:${password}@db.internal:5432/app`;',
   },
   {
-    name: 'compose: список environment',
+    name: 'compose: environment list',
     path: 'deploy/compose.yml',
     found: `    environment:\n      - POSTGRES_PASSWORD=${R}`,
     key: 'POSTGRES_PASSWORD',
-    quiet: '    environment:\n      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?нет}',
+    quiet: '    environment:\n      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?missing}',
   },
   {
     name: 'compose: map environment',
@@ -113,7 +113,7 @@ const LEAKS: Form[] = [
     key: 'REDIS_PASSWORD',
     quiet: '    environment:\n      REDIS_PASSWORD: "${REDIS_PASSWORD}"',
   },
-  // Пропуск 0.4.0: директива через пробел.
+  // A 0.4.0 miss: a directive separated by a space.
   {
     name: 'redis.conf requirepass',
     path: 'deploy/redis.conf',
@@ -142,7 +142,7 @@ const LEAKS: Form[] = [
     key: 'NPM_TOKEN',
     quiet: 'ARG NPM_TOKEN',
   },
-  // Пропуск 0.4.0: base64 PEM в `*-data`.
+  // A 0.4.0 miss: base64 PEM in `*-data`.
   {
     name: 'kubeconfig client-key-data',
     path: 'deploy/kubeconfig',
@@ -150,7 +150,7 @@ const LEAKS: Form[] = [
     key: 'client-key-data',
     quiet: `    client-certificate-data: ${b64('-----BEGIN CERTIFICATE-----\nMIIEpAIBAAKCAQEA')}`,
   },
-  // Пропуск 0.4.0: base64 «логин:пароль».
+  // A 0.4.0 miss: base64 "login:password".
   {
     name: 'Docker config.json auth',
     path: 'deploy/docker-config.json',
@@ -194,7 +194,7 @@ const LEAKS: Form[] = [
     quiet: 'spring.datasource.password=${DB_PASSWORD}',
   },
   {
-    name: 'JWT под ключом',
+    name: 'JWT under a key',
     path: 'src/jwt.ts',
     found: `const token = '${j('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9', '.eyJzdWIiOiIxMjM0NTY3ODkwIn0.', TAIL)}';`,
     key: 'token',
@@ -207,7 +207,7 @@ const LEAKS: Form[] = [
     key: 'YC_TOKEN',
     quiet: 'YC_TOKEN=$(yc iam create-token)',
   },
-  // Пропуск 0.4.0: позиционное значение `config set token`.
+  // A 0.4.0 miss: the positional value of `config set token`.
   {
     name: 'yc config set token t1.',
     path: 'deploy/yc.sh',
@@ -216,7 +216,7 @@ const LEAKS: Form[] = [
     quiet: 'yc config set token "$YC_TOKEN"',
   },
   {
-    name: 'ключ сервисного аккаунта YC',
+    name: 'YC service account key',
     path: 'deploy/sa.json',
     found: `{"id":"aje1","private_key":"PLEASE DO NOT REMOVE THIS LINE! Yandex.Cloud SA Key ID <x>\\n${PEM_HEAD('')}\\nMIIEvQ\\n-----END PRIVATE KEY-----\\n"}`,
     key: 'PEM',
@@ -236,9 +236,9 @@ const LEAKS: Form[] = [
     key: 'apiKey',
     quiet: 'apiKey := os.Getenv("API_KEY")',
   },
-  // Пропуск 0.4.0: `curl -u логин:пароль`.
+  // A 0.4.0 miss: `curl -u login:password`.
   {
-    name: 'curl -u в CI',
+    name: 'curl -u in CI',
     path: 'ci/.gitlab-ci.yml',
     found: `  script:\n    - curl -u admin:${R} https://nexus.example.com`,
     key: 'curl -u',
@@ -252,21 +252,21 @@ const LEAKS: Form[] = [
     quiet: "headers: { 'X-Api-Key': apiKey }",
   },
   {
-    name: 'Basic в заголовке',
+    name: 'Basic in a header',
     path: 'src/h.ts',
     found: `Authorization: 'Basic ${b64(`admin:${R}`)}'`,
     key: 'Authorization',
     quiet: `Authorization: 'Basic ${b64('user:password')}'`,
   },
-  // Пропуск 0.4.0: склеенное имя переменной.
+  // A 0.4.0 miss: a glued variable name.
   {
-    name: 'PGPASSWORD перед командой',
+    name: 'PGPASSWORD before a command',
     path: 'deploy/run.sh',
     found: `PGPASSWORD='${R}' psql -h db`,
     key: 'PGPASSWORD',
     quiet: 'PGPASSWORD="$DB_PASSWORD" psql -h db',
   },
-  // Пропуск 0.4.0: короткий флаг команды.
+  // A 0.4.0 miss: a short command flag.
   {
     name: 'sshpass -p',
     path: 'deploy/run.sh',
@@ -274,7 +274,7 @@ const LEAKS: Form[] = [
     key: 'sshpass -p',
     quiet: 'sshpass -e ssh host',
   },
-  // Пропуск 0.4.0: тег YAML.
+  // A 0.4.0 miss: a YAML tag.
   {
     name: 'YAML !!str',
     path: 'deploy/app.yaml',
@@ -282,9 +282,9 @@ const LEAKS: Form[] = [
     key: 'password',
     quiet: '  password: !!str ${DB_PASSWORD}',
   },
-  // Пропуск 0.4.0: литерал внутри вызова.
+  // A 0.4.0 miss: a literal inside a call.
   {
-    name: 'hex в Buffer.from',
+    name: 'hex in Buffer.from',
     path: 'src/k.ts',
     found: `const secret = Buffer.from('${Buffer.from(R).toString('hex')}', 'hex');`,
     key: 'secret',
@@ -292,46 +292,46 @@ const LEAKS: Form[] = [
   },
 ];
 
-/** 12 форм, которые находкой быть не должны; рядом — та же форма с настоящим секретом. */
+/** 12 forms that must not be a finding; next to each is the same form with a real secret. */
 const SAFE: Form[] = [
   {
-    name: 'заглушка в .env.example',
+    name: 'placeholder in .env.example',
     path: 'deploy/a.env.example',
     quiet: 'DB_PASSWORD=changeme',
     found: `DB_PASSWORD=${R}`,
     key: 'DB_PASSWORD',
   },
   {
-    name: 'подстановка в compose',
+    name: 'substitution in compose',
     path: 'deploy/compose.yml',
     quiet: '      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}',
     found: `      - POSTGRES_PASSWORD=\${POSTGRES_PASSWORD:-${R}}`,
     key: 'POSTGRES_PASSWORD',
   },
-  // Пропуск 0.4.0 (обратная сторона): `?? 'литерал'` — находка.
+  // A 0.4.0 miss (the other side): `?? 'literal'` is a finding.
   {
-    name: 'env ?? пусто',
+    name: 'env ?? empty',
     path: 'src/c.ts',
     quiet: "password: process.env.DB_PASSWORD ?? ''",
     found: `password: process.env.DB_PASSWORD ?? '${R}'`,
     key: 'password',
   },
   {
-    name: 'заглушка <…> в YAML',
+    name: 'placeholder <…> in YAML',
     path: 'deploy/app.yaml',
     quiet: '  password: <your-password>',
     found: `  password: ${R}`,
     key: 'password',
   },
-  // В спеке — тоже находка: освобождает перечень фикстур, а не сканер.
+  // In a spec it is a finding too: the fixture list exempts it, not the scanner.
   {
-    name: 'описание в спеке',
+    name: 'description in a spec',
     path: 'src/c.spec.ts',
     quiet: "const password = 'test-password';",
     found: `const password = '${R}';`,
     key: 'password',
   },
-  // Ложная находка 0.4.0: SOPS.
+  // A 0.4.0 false finding: SOPS.
   {
     name: 'SOPS ENC[…]',
     path: 'deploy/secrets.sops.yaml',
@@ -340,20 +340,20 @@ const SAFE: Form[] = [
     key: 'password',
   },
   {
-    name: 'проза README',
+    name: 'README prose',
     path: 'README.md',
-    quiet: 'Задайте `DB_PASSWORD=...` в окружении.',
+    quiet: 'Set `DB_PASSWORD=...` in the environment.',
     found: `\`\`\`bash\nDB_PASSWORD=${R}\n\`\`\``,
     key: 'DB_PASSWORD',
   },
   {
-    name: 'имя поля',
+    name: 'field name',
     path: 'src/x.ts',
     quiet: "const passwordField = 'password';",
     found: `const passwordText = '${R}';`,
     key: 'passwordText',
   },
-  // Пропуск 0.4.0 (обратная сторона): `name`/`value` env Kubernetes — находка.
+  // A 0.4.0 miss (the other side): `name`/`value` of Kubernetes env is a finding.
   {
     name: 'k8s secretKeyRef',
     path: 'deploy/k8s.yaml',
@@ -374,7 +374,7 @@ const SAFE: Form[] = [
     path: 'src/x.ts',
     quiet: "const uuid = '3f2504e0-4f89-11d3-9a0c-0305e82c3301';",
     found: "const uuid = 'postgres://u:3f2504e0@h';",
-    key: 'адрес',
+    key: 'url',
   },
   {
     name: 'sha256',
@@ -385,11 +385,11 @@ const SAFE: Form[] = [
   },
 ];
 
-/** Найденные ключи и строки отчёта формы. */
+/** The found keys and report lines of a form. */
 const scan = (path: string, text: string) => scanText(path, `${text}\n`, new Set(['changeme']));
 
-describe('корпус форм утечки', () => {
-  it('выборка не выродилась: 36 форм утечки и 12 безопасных, имена уникальны', () => {
+describe('leak form corpus', () => {
+  it('the sample did not degenerate: 36 leak forms and 12 safe ones, the names are unique', () => {
     expect(LEAKS).toHaveLength(36);
     expect(SAFE).toHaveLength(12);
     const names = [...LEAKS, ...SAFE].map(({ name }) => name);
@@ -397,11 +397,11 @@ describe('корпус форм утечки', () => {
   });
 
   describe.each([
-    ['утечка', LEAKS],
-    ['безопасная форма', SAFE],
+    ['leak', LEAKS],
+    ['safe form', SAFE],
   ])('%s', (_group, forms) => {
     it.each(forms.map((form) => [form.name, form] as const))(
-      '%s: находит ровно одну, с ключом',
+      '%s: finds exactly one, with the key',
       (_name, form) => {
         const findings = scan(form.path, form.found);
         expect(findings.map(({ key }) => key)).toEqual([form.key]);
@@ -409,14 +409,14 @@ describe('корпус форм утечки', () => {
     );
 
     it.each(forms.map((form) => [form.name, form] as const))(
-      '%s: та же форма без секрета — тишина',
+      '%s: the same form without a secret: silence',
       (_name, form) => {
         expect(scan(form.path, form.quiet).map(({ report }) => report)).toEqual([]);
       },
     );
   });
 
-  it('значение не попадает в отчёт ни в какой форме: ни сырое, ни base64, ни hex', () => {
+  it('the value does not get into the report in any form: neither raw, nor base64, nor hex', () => {
     const reports = [...LEAKS, ...SAFE].flatMap((form) =>
       scan(form.path, form.found).map(({ report }) => report),
     );

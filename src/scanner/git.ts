@@ -3,19 +3,19 @@ import { spawn, spawnSync } from 'node:child_process';
 import { GateBrokenError } from './gate-broken.error';
 
 /**
- * Вызовы git. Отказ — `GateBrokenError` с ПРИЧИНОЙ: «git не найден»,
- * «вывод больше потолка» (ENOBUFS) и «git ответил ошибкой» лечатся
- * по-разному, и «нет git» на переполнении буфера отправляет чинить не то.
- * Большие выводы (список файлов, история, содержимое блобов) — потоком: память
- * не растёт с размером репозитория.
+ * git calls. A refusal is a `GateBrokenError` with a REASON: "git not found",
+ * "output above the ceiling" (ENOBUFS) and "git answered with an error" are fixed
+ * differently, and "no git" on a buffer overflow sends you to fix the wrong thing.
+ * Large outputs (the file list, history, blob contents) are streamed: memory
+ * does not grow with the repository size.
  */
 export class Git {
-  /** Потолок синхронного вывода: короткие ответы (rev-parse, один блоб конфигурации). */
+  /** The ceiling of synchronous output: short answers (rev-parse, one configuration blob). */
   public static readonly SYNC_MAX_BUFFER = 64 * 1024 * 1024;
 
-  private static readonly MISSING = 'в окружении нет git, а список файлов берётся у него.';
+  private static readonly MISSING = 'there is no git in the environment, and the file list is taken from it.';
 
-  /** Короткий вызов. `allowFailure` — код ≠ 0 не отказ, а ответ (`rev-parse --verify`). */
+  /** A short call. `allowFailure`: a code ≠ 0 is not a refusal but an answer (`rev-parse --verify`). */
   public static run(
     root: string,
     args: readonly string[],
@@ -33,7 +33,7 @@ export class Git {
     return { status, stdout: result.stdout };
   }
 
-  /** Записи вывода, разделённые NUL (`ls-files -z`, `log -z`), — потоком. */
+  /** Output records separated by NUL (`ls-files -z`, `log -z`), streamed. */
   public static async *records(root: string, args: readonly string[]): AsyncGenerator<string> {
     const child = spawn('git', args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
     const stop = { requested: false };
@@ -62,8 +62,8 @@ export class Git {
   }
 
   /**
-   * Содержимое блобов по одному, в порядке запроса (`cat-file --batch`): в
-   * памяти — один блоб, а не индекс целиком. `null` — блоба нет в базе.
+   * Blob contents one by one, in the requested order (`cat-file --batch`): in
+   * memory there is one blob, not the whole index. `null` means the blob is not in the database.
    */
   public static async *blobs(root: string, shas: readonly string[]): AsyncGenerator<Buffer | null> {
     if (shas.length === 0) {
@@ -73,13 +73,13 @@ export class Git {
     const child = spawn('git', args, { cwd: root, stdio: ['pipe', 'pipe', 'pipe'] });
     const stop = { requested: false };
     const done = Git.completion(child, args, stop);
-    // Запрос пишется, пока читается ответ: потребитель, прервавший чтение
-    // (находка-исключение, оборванный ответ), убивает git, и недописанный запрос
-    // получает EPIPE. Без слушателя это uncaughtException — падение процесса с
-    // кодом 1, то есть «найдены секреты». Причину отказа скажет completion.
+    // The request is written while the answer is read: a consumer that stopped reading
+    // (an exception finding, a cut-off answer) kills git, and the unwritten request
+    // gets EPIPE. Without a listener this is an uncaughtException: the process crashes with
+    // code 1, that is, "secrets found". The refusal reason will be told by completion.
     child.stdin.on('error', () => undefined);
-    // Запись — отдельной задачей: git пишет ответ, пока читает запрос, и
-    // последовательная запись всего запроса до чтения ответа встала бы.
+    // Writing is a separate task: git writes the answer while reading the request, and
+    // writing the whole request sequentially before reading the answer would stall.
     const writing = (async () => {
       for (let start = 0; start < shas.length; start += 1024) {
         const ok = child.stdin.write(`${shas.slice(start, start + 1024).join('\n')}\n`);
@@ -126,7 +126,7 @@ export class Git {
               .split(' ');
             const sha = shas[index] ?? '';
             if (header[0] !== sha) {
-              throw new GateBrokenError(`git cat-file: неожиданный ответ для ${sha}`);
+              throw new GateBrokenError(`git cat-file: unexpected answer for ${sha}`);
             }
             if (header[1] === 'missing') {
               index += 1;
@@ -151,14 +151,14 @@ export class Git {
       child.kill();
     }
     if (index !== shas.length) {
-      throw new GateBrokenError(`git cat-file: ответ оборвался на ${index} из ${shas.length} блобов`);
+      throw new GateBrokenError(`git cat-file: the answer was cut off at ${index} of ${shas.length} blobs`);
     }
   }
 
   /**
-   * Завершение процесса. Остановка по НАШЕМУ запросу (потребитель прервал
-   * чтение) — не отказ; любой другой сигнал или код ≠ 0 — отказ: оборванный
-   * вывод читался бы как «секретов нет».
+   * Process completion. A stop at OUR request (the consumer stopped
+   * reading) is not a refusal; any other signal or a code ≠ 0 is a refusal: a cut-off
+   * output would read as "no secrets".
    */
   private static completion(
     child: ReturnType<typeof spawn>,
@@ -188,7 +188,7 @@ export class Git {
     }
     if (code === 'ENOBUFS') {
       return new GateBrokenError(
-        `git ${args.join(' ')}: вывод больше ${Math.round(maxBuffer / 1024 / 1024)} МиБ (ENOBUFS) — git есть, ответ не поместился в буфер`,
+        `git ${args.join(' ')}: output above ${Math.round(maxBuffer / 1024 / 1024)} MiB (ENOBUFS); git exists, the answer did not fit into the buffer`,
       );
     }
     return new GateBrokenError(`git ${args.join(' ')}: ${error.message}`);
@@ -196,6 +196,6 @@ export class Git {
 
   private static statusError(args: readonly string[], status: number, stderr: string): GateBrokenError {
     const reason = stderr.trim();
-    return new GateBrokenError(`git ${args.join(' ')}: ${reason || `код ${String(status)}`}`);
+    return new GateBrokenError(`git ${args.join(' ')}: ${reason || `code ${String(status)}`}`);
   }
 }

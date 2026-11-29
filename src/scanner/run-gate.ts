@@ -19,25 +19,25 @@ import { BUILT_IN_PLACEHOLDERS } from './secret-rules';
 import { textOf } from './text-of';
 import { valueText } from './value-text';
 
-/** Куда пишет гейт: stdout — итог, stderr — отказы. */
+/** Where the gate writes: stdout is the summary, stderr the refusals. */
 export interface GateOutput {
   readonly out: (line: string) => void;
   readonly err: (line: string) => void;
 }
 
 /**
- * Гейт «в закоммиченных файлах нет литеральных секретов». Аргументы: без
- * них — файлы git в рабочем дереве; `--staged` — изменённое в индексе
- * (`--full` — весь индекс); `--history`/`--since <коммит>` — блобы истории;
- * пути — только они, без перечня фикстур. Код выхода — `EXIT_CODE`. Значение
- * секрета не выводится НИГДЕ: ни в тексте, ни в машинных форматах.
+ * The gate "there are no literal secrets in committed files". Arguments: without
+ * them, the git files in the working tree; `--staged`, what changed in the index
+ * (`--full`, the whole index); `--history`/`--since <commit>`, history blobs;
+ * paths, only them, without the fixture list. The exit code is `EXIT_CODE`. The secret
+ * value is printed NOWHERE: neither in the text nor in the machine formats.
  */
 export async function runGate(argv: readonly string[], root: string, output: GateOutput): Promise<number> {
   try {
     return await judge(argv, root, output);
   } catch (error) {
     output.err(
-      `ОТКАЗ (гейт не смог проверить): ${error instanceof Error ? error.message : valueText(error)}`,
+      `REFUSED (the gate could not check): ${error instanceof Error ? error.message : valueText(error)}`,
     );
     return EXIT_CODE.broken;
   }
@@ -81,11 +81,11 @@ async function judge(argv: readonly string[], root: string, output: GateOutput):
     }
   }
 
-  // «Нарушений ноль» неотличимо от «файлов не найдено».
+  // "Zero violations" is indistinguishable from "no files found".
   if (options.mode === 'history') {
     if (selection.commits === 0) {
       throw new GateBrokenError(
-        `в диапазоне истории нет коммитов${options.since === null ? '' : ` после ${options.since}`} — выборка выродилась.`,
+        `the history range has no commits${options.since === null ? '' : ` after ${options.since}`}: the sample degenerated.`,
       );
     }
   } else if (!explicit) {
@@ -94,13 +94,13 @@ async function judge(argv: readonly string[], root: string, output: GateOutput):
     const missingKinds = config.requiredKinds.filter((kind) => !kinds.has(kind));
     if (population.length < config.minFiles || missingKinds.length > 0) {
       throw new GateBrokenError(
-        `гейт просмотрел ${population.length} ${selection.partial ? 'записей индекса' : 'текстовых файлов'} (нужно от ${config.minFiles}), нет классов: ` +
-          `${missingKinds.join(', ') || '—'} — выборка выродилась.`,
+        `the gate looked at ${population.length} ${selection.partial ? 'index entries' : 'text files'} (at least ${config.minFiles} needed), missing classes: ` +
+          `${missingKinds.join(', ') || '—'}: the sample degenerated.`,
       );
     }
   }
 
-  // Перечень фикстур: запись освобождает `count` находок каждого ключа, по порядку строк.
+  // The fixture list: an entry exempts `count` findings of each key, in line order.
   const allowed = new Map<string, number>();
   for (const { file, keys, count } of fixtures.entries) {
     for (const key of keys) {
@@ -113,7 +113,7 @@ async function judge(argv: readonly string[], root: string, output: GateOutput):
   for (const item of collected) {
     const pair = `${item.shown}\0${item.finding.key}`;
     const limit = allowed.get(pair) ?? 0;
-    // В истории файл встречается многими блобами: запись освобождает ключ файла целиком.
+    // In history a file occurs as many blobs: an entry exempts the file key entirely.
     if (limit > 0 && (options.mode === 'history' || (freed.get(pair) ?? 0) < limit)) {
       freed.set(pair, (freed.get(pair) ?? 0) + 1);
     } else {
@@ -128,8 +128,8 @@ async function judge(argv: readonly string[], root: string, output: GateOutput):
         const [file, key] = pair.split('\0');
         problems.push(
           used === 0
-            ? `  ${file} · ${key}: в файле такой находки нет — запись устарела`
-            : `  ${file} · ${key}: находок ${used}, запись освобождает ${limit} — запись устарела`,
+            ? `  ${file} · ${key}: the file has no such finding; the entry is stale`
+            : `  ${file} · ${key}: ${used} finding(s), the entry exempts ${limit}; the entry is stale`,
         );
       }
     }
@@ -146,22 +146,22 @@ async function judge(argv: readonly string[], root: string, output: GateOutput):
     fingerprint: needFingerprints ? fingerprintOf(shown, finding.key, finding.secret()) : '',
   }));
   const reports = remaining.map(({ commit, finding }) =>
-    commit === null ? finding.report : `${finding.report} (коммит ${commit.slice(0, 12)})`,
+    commit === null ? finding.report : `${finding.report} (commit ${commit.slice(0, 12)})`,
   );
 
   if (options.writeBaseline) {
     const path = config.baselinePath;
     if (path === null) {
-      throw new GateBrokenError('--write-baseline: в committed-secrets.json нет baselinePath');
+      throw new GateBrokenError('--write-baseline: committed-secrets.json has no baselinePath');
     }
     writeFileSync(join(root, path), Baseline.serialize(reported));
     output.out(
-      `Базовая линия записана: ${path}, записей ${reported.length}. Значений в ней нет — только отпечатки.`,
+      `Baseline written: ${path}, ${reported.length} entries. It holds no values, only fingerprints.`,
     );
     return EXIT_CODE.clean;
   }
 
-  // Базовая линия: принятые находки (по отпечатку) — не отказ.
+  // The baseline: accepted findings (by fingerprint) are not a refusal.
   let accepted = 0;
   const fresh: ReportedFinding[] = [];
   const freshReports: string[] = [];
@@ -194,37 +194,37 @@ async function judge(argv: readonly string[], root: string, output: GateOutput):
       writeFileSync(isAbsolute(options.output) ? options.output : join(root, options.output), document);
     }
   }
-  // Итог — в stderr, когда stdout занят документом машинного формата.
+  // The summary goes to stderr when stdout is taken by a machine format document.
   const summary = machine && options.output === null ? output.err : output.out;
 
   if (problems.length > 0) {
-    output.err(`ОТКАЗ: перечень фикстур ${config.fixturesPath}:`);
+    output.err(`REFUSED: fixture list ${config.fixturesPath}:`);
     output.err(problems.join('\n'));
     return EXIT_CODE.findings;
   }
   if (fresh.length > 0) {
-    output.err('ОТКАЗ: в закоммиченных файлах литеральные секреты.');
-    output.err('Значение, попавшее в git, скомпрометировано — ротируйте его, а в файле');
-    output.err('оставьте подстановку (переменная окружения, хранилище секретов).');
+    output.err('REFUSED: literal secrets in committed files.');
+    output.err('A value that reached git is compromised: rotate it, and in the file');
+    output.err('leave a substitution (an environment variable, a secret store).');
     output.err(freshReports.join('\n'));
     return EXIT_CODE.findings;
   }
   const what =
     options.mode === 'history'
-      ? `просмотрено коммитов: ${selection.commits ?? 0}, блобов: ${blobs}`
+      ? `commits looked at: ${selection.commits ?? 0}, blobs: ${blobs}`
       : selection.partial
-        ? `в индексе файлов: ${selection.population?.length ?? 0}, проверено изменённых: ${scanned.size}`
-        : `просмотрено текстовых файлов: ${scanned.size}`;
+        ? `files in the index: ${selection.population?.length ?? 0}, changed ones checked: ${scanned.size}`
+        : `text files looked at: ${scanned.size}`;
   const baselineNote =
     baseline === null
       ? ''
-      : `, по базовой линии: ${accepted}${
+      : `, by baseline: ${accepted}${
           staleBaseline > 0 && !selection.partial
-            ? ` (записей без находки: ${staleBaseline} — линию можно обновить: --write-baseline)`
+            ? ` (entries without a finding: ${staleBaseline}; the baseline can be refreshed: --write-baseline)`
             : ''
         }`;
   summary(
-    `Литеральных секретов нет, ${what}, фикстур по перечню: ${[...freed.values()].reduce((a, b) => a + b, 0)}${baselineNote}`,
+    `No literal secrets, ${what}, fixtures by the list: ${[...freed.values()].reduce((a, b) => a + b, 0)}${baselineNote}`,
   );
   return EXIT_CODE.clean;
 }

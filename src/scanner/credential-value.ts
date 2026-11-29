@@ -2,9 +2,9 @@ import { URL_PLACEHOLDERS } from './secret-rules';
 import { isPlaceholder } from './secret-value';
 
 /**
- * Пароль без нижней границы длины — там, где форма сама говорит «это пароль»:
- * адрес, `curl -u логин:пароль`, `sshpass -p`, base64 «логин:пароль».
- * Трёхбуквенный пароль — тоже пароль; заглушки (`password`, `<pw>`) — нет.
+ * A password without a lower length bound, where the form itself says "this is a password":
+ * a URL, `curl -u login:password`, `sshpass -p`, base64 "login:password".
+ * A three-letter password is a password too; placeholders (`password`, `<pw>`) are not.
  */
 export function isCredential(value: string, placeholders: ReadonlySet<string>): boolean {
   return (

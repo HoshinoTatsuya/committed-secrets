@@ -1,30 +1,30 @@
 {
   "src/scanner/fixture-list.ts": {
     "count": 3,
-    "reason": "MIN_REASON_LENGTH и isDeliveryFile — условия, по которым loadFixtures судит записи перечня фикстур (длина причины, файл поставки не освобождается); правила перечня держатся в одном месте"
+    "reason": "MIN_REASON_LENGTH and isDeliveryFile are the conditions by which loadFixtures judges fixture list entries (the reason length, a delivery file is not exempted); the list rules are kept in one place"
   },
   "src/scanner/known-token-shapes.constant.ts": {
     "count": 3,
-    "reason": "KNOWN_TOKEN_SHAPES, PGP_PRIVATE и AUTH_SCHEME_VALUE — правила распознавания секрета по форме значения (префикс токена, блок PGP, схема заголовка авторизации); одна таблица, сверяемая с корпусом целиком"
+    "reason": "KNOWN_TOKEN_SHAPES, PGP_PRIVATE and AUTH_SCHEME_VALUE are the rules recognizing a secret by the shape of the value (a token prefix, a PGP block, an authorization header scheme); one table checked against the corpus as a whole"
   },
   "src/scanner/load-config.ts": {
     "count": 2,
-    "reason": "CONFIG_NAME — имя файла, который читает и проверяет loadConfig; имя и разбор конфигурации обязаны меняться вместе (сообщения отказа loadConfig называют это имя)"
+    "reason": "CONFIG_NAME is the name of the file that loadConfig reads and checks; the name and the configuration parsing must change together (the loadConfig refusal messages name it)"
   },
   "src/scanner/run-gate.ts": {
     "count": 4,
-    "reason": "GateOutput — порт вывода runGate (stdout/stderr), kindOf и judge — шаги самой проверки; вне гейта они не вызываются"
+    "reason": "GateOutput is the runGate output port (stdout/stderr), kindOf and judge are steps of the check itself; they are not called outside the gate"
   },
   "src/scanner/secret-key.ts": {
     "count": 3,
-    "reason": "wordsOf и namesSecret — шаги isSecretKey (разбиение имени ключа на слова и сверка слов со словарём), экспортируются для правил команд и значений, которые судят те же слова"
+    "reason": "wordsOf and namesSecret are steps of isSecretKey (splitting a key name into words and matching the words against the dictionary), exported for the command and value rules that judge the same words"
   },
   "src/scanner/secret-rules.ts": {
     "count": 21,
-    "reason": "таблица регулярных выражений и словарей распознавания, перенесённая из прежней реализации один к одному и сверяемая с корпусом целиком; составные образцы собираются из общих частей W, KEY и BT"
+    "reason": "a table of recognition regular expressions and dictionaries, ported from the former implementation one to one and checked against the corpus as a whole; compound patterns are assembled from the shared parts W, KEY and BT"
   },
   "src/scanner/secret-value.ts": {
     "count": 3,
-    "reason": "literalParts, isPlaceholder и isLiteralSecret — три шага одного решения «значение — литеральный секрет»: литералы значения, отсев заглушек, итог по ним"
+    "reason": "literalParts, isPlaceholder and isLiteralSecret are three steps of one decision \"the value is a literal secret\": the value literals, filtering out placeholders, the result over them"
   }
 }

@@ -1,21 +1,21 @@
   /**
-   * Хосты, на которых встретился секрет: строка = хост, свёрнутый из записей
-   * секрета на нём. Метки строк приходят только для раскрытой группы
-   * (`secretId`/`rawSecret`), иначе — пустые.
+   * Hosts where the secret occurred: a row = a host, folded from the secret's records
+   * on it. Row labels come only for an expanded group
+   * (`secretId`/`rawSecret`), otherwise they are empty.
    *
-   * Маршрут провода: `'LIST_HOSTS_BY_SECRET'`
+   * Wire route: `'LIST_HOSTS_BY_SECRET'`
    * (VaultRoute.LIST_HOSTS_BY_SECRET).
    *
-   * @param params - Вход {@link IListHostsBySecretInput}: `teamId`,
-   * `userId`, `page`, `size`, `secretId` (предпочтительно) или `rawSecret`,
-   * фильтры листинга.
+   * @param params - Input {@link IListHostsBySecretInput}: `teamId`,
+   * `userId`, `page`, `size`, `secretId` (preferably) or `rawSecret`,
+   * listing filters.
    *
-   * @returns Ответ {@link IListHostsBySecretOutput} (`items`, `totalItems` —
-   * число хостов, `page`, `size`) ЛИБО `ClientError` значением — промис не
-   * отклоняется никогда. Виды ошибок:
+   * @returns The answer {@link IListHostsBySecretOutput} (`items`, `totalItems` is
+   * the number of hosts, `page`, `size`) OR `ClientError` as a value: the promise is never
+   * rejected. Error kinds:
    * ```typescript
-   * VALIDATION            // 422: вход не прошёл схему
-   * INTERNAL_SERVER_ERROR // 500: отказ хранилища; сервис меток недоступен при заданном labelFilter; обрыв соединения, потолок ожидания
+   * VALIDATION            // 422: the input did not pass the schema
+   * INTERNAL_SERVER_ERROR // 500: storage failure; the label service is unavailable with labelFilter set; connection drop, wait ceiling
    * ```
    *
    * @example

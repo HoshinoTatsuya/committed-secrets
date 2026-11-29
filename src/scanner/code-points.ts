@@ -1,2 +1,2 @@
-/** Число символов, как его считает Python (`len`) — кодовые точки, а не единицы UTF-16. */
+/** The number of characters as Python counts it (`len`): code points, not UTF-16 units. */
 export const codePoints = (text: string): number => [...text].length;

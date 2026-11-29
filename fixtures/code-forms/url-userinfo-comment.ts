@@ -3,19 +3,19 @@
     const asciiHost = parsed.hostname;
     const unicodeHost = toUnicodeHost(asciiHost);
 
-    // Если перевод ничего не изменил — возвращаем исходную строку без лишних аллокаций
+    // If the conversion changed nothing, return the original string without extra allocations
     if (unicodeHost === asciiHost) {
       return url;
     }
 
-    // Собираем адрес из частей, подменяя ТОЛЬКО хост.
-    // Почему не url.replace(asciiHost, ...): String.replace без флага 'g'
-    // заменяет ПЕРВОЕ вхождение. Если хост встречается раньше (в userinfo —
-    // "https://user:xn--...@xn--...", в схеме и т.п.), замена попадёт не туда и
-    // испортит учётные данные и структуру адреса.
-    // Почему не parsed.toString(): WHATWG URL снова кодирует non-ASCII хост
-    // в punycode при сериализации. Строка собирается вручную — только для
-    // показа, с исходным (percent-)кодированием остальных частей.
+    // Assemble the URL from parts, replacing ONLY the host.
+    // Why not url.replace(asciiHost, ...): String.replace without the 'g' flag
+    // replaces the FIRST occurrence. If the host occurs earlier (in userinfo,
+    // "https://user:xn--...@xn--...", in the scheme and so on), the replacement lands in the wrong place and
+    // spoils the credentials and the URL structure.
+    // Why not parsed.toString(): WHATWG URL encodes a non-ASCII host again
+    // into punycode on serialization. The string is assembled by hand, only for
+    // display, with the original (percent-)encoding of the other parts.
     const auth = parsed.username
       ? `${parsed.username}${parsed.password ? `:${parsed.password}` : ''}@`
       : '';

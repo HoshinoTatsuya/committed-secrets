@@ -4,13 +4,13 @@ import { join } from 'node:path';
 import { GateHarness } from '../testing/gate-harness';
 
 /**
- * Гейт целиком: аргументы, порог выборки, пути в отчёте, тексты отказов.
- * Каждый ответ «не смог проверить» сверяется по ПРИЧИНЕ, а не по коду: код 2
- * дают и отсутствующий путь, и упавшее чтение — различает их только текст.
+ * The whole gate: arguments, the sample threshold, paths in the report, refusal texts.
+ * Every "could not check" answer is checked by the REASON, not by the code: code 2
+ * is given both by a missing path and by a failed read, only the text tells them apart.
  */
 const { VALUE } = GateHarness;
 
-describe('гейт: аргументы и порог выборки', () => {
+describe('gate: arguments and the sample threshold', () => {
   let repo = '';
 
   beforeEach(() => {
@@ -25,55 +25,55 @@ describe('гейт: аргументы и порог выборки', () => {
     GateHarness.git(repo, 'add', '-A');
   };
 
-  it('файлов ровно столько, сколько порог, — выборка достаточна', () => {
-    // Конфигурация и перечень фикстур — тоже текстовые файлы выборки.
+  it('exactly as many files as the threshold: the sample is sufficient', () => {
+    // The configuration and the fixture list are text files of the sample too.
     GateHarness.write(repo, 'a.ts', '\n');
     GateHarness.writeConfig(repo, GateHarness.config(3));
     commitAll();
     expect(GateHarness.run([], repo).status).toBe(0);
     GateHarness.writeConfig(repo, GateHarness.config(4));
     const result = GateHarness.run([], repo);
-    expect(result.stderr).toContain('гейт просмотрел 3 текстовых файлов (нужно от 4)');
+    expect(result.stderr).toContain('the gate looked at 3 text files (at least 4 needed)');
     expect(result.status).toBe(2);
   });
 
-  it('класс .env.example узнаётся по имени файла в подкаталоге', () => {
+  it('the .env.example class is recognized by the file name in a subdirectory', () => {
     GateHarness.write(repo, 'deploy/.env.example', 'DB_PASSWORD=\n');
     GateHarness.writeConfig(repo, GateHarness.config(1, ['.env.example']));
     commitAll();
     expect(GateHarness.run([], repo).status).toBe(0);
   });
 
-  it('явные пути не судятся порогом выборки', () => {
+  it('explicit paths are not judged by the sample threshold', () => {
     GateHarness.write(repo, 'a.env', 'DB_PASSWORD=\n');
     GateHarness.writeConfig(repo, GateHarness.config(1500, ['.ts']));
     const result = GateHarness.run([join(repo, 'a.env')], repo);
-    expect(result.stdout).toContain('просмотрено текстовых файлов: 1');
+    expect(result.stdout).toContain('text files looked at: 1');
     expect(result.status).toBe(0);
   });
 
-  it('явный путь, которого нет, — причина с путём, а не трассировка чтения', () => {
-    const missing = join(repo, 'нет.env');
+  it('an explicit path that does not exist: a reason with the path, not a read stack trace', () => {
+    const missing = join(repo, 'missing.env');
     const result = GateHarness.run([missing], repo);
-    expect(result.stderr).toContain(`нет файлов: ${missing}`);
+    expect(result.stderr).toContain(`no files: ${missing}`);
     expect(result.status).toBe(2);
   });
 
-  it('явный путь — каталог: тот же отказ', () => {
+  it('an explicit path that is a directory: the same refusal', () => {
     GateHarness.write(repo, 'dir/a.env', '\n');
     const result = GateHarness.run([join(repo, 'dir')], repo);
-    expect(result.stderr).toContain(`нет файлов: ${join(repo, 'dir')}`);
+    expect(result.stderr).toContain(`no files: ${join(repo, 'dir')}`);
     expect(result.status).toBe(2);
   });
 
-  it('--staged вместе с путями — отказ с причиной', () => {
+  it('--staged together with paths is a refusal with a reason', () => {
     GateHarness.write(repo, 'a.env', '\n');
     const result = GateHarness.run(['--staged', join(repo, 'a.env')], repo);
-    expect(result.stderr).toContain('пути вместе с ним не задаются');
+    expect(result.stderr).toContain('paths are not given together with it');
     expect(result.status).toBe(2);
   });
 
-  it('путь внутри корня — в отчёте относительный, вне корня — абсолютный', () => {
+  it('a path inside the root is relative in the report, outside the root absolute', () => {
     const outside = GateHarness.tempDir('secrets-outside-');
     try {
       GateHarness.write(repo, 'in.env', `API_TOKEN=${VALUE}\n`);
@@ -87,23 +87,23 @@ describe('гейт: аргументы и порог выборки', () => {
     }
   });
 
-  it('находка: отказ с советом ротировать, значение не печатается', () => {
+  it('a finding: a refusal with advice to rotate, the value is not printed', () => {
     GateHarness.write(repo, 'a.env', `API_TOKEN=${VALUE}\n`);
     commitAll();
     const result = GateHarness.run([], repo);
-    expect(result.stderr).toContain('ОТКАЗ: в закоммиченных файлах литеральные секреты.');
-    expect(result.stderr).toContain('скомпрометировано — ротируйте его');
-    expect(result.stderr).toContain('оставьте подстановку');
+    expect(result.stderr).toContain('REFUSED: literal secrets in committed files.');
+    expect(result.stderr).toContain('is compromised: rotate it');
+    expect(result.stderr).toContain('leave a substitution');
     expect(`${result.stdout}${result.stderr}`).not.toContain(VALUE);
     expect(result.status).toBe(1);
   });
 });
 
 /**
- * Список файлов — у git: удалённый, но не закоммиченный файл, ссылка,
- * подмодуль, двоичный файл и отказ самого git — отдельные ответы.
+ * The file list comes from git: a deleted but not committed file, a link,
+ * a submodule, a binary file and a refusal of git itself are separate answers.
  */
-describe('гейт: файлы git', () => {
+describe('gate: git files', () => {
   let repo = '';
 
   beforeEach(() => {
@@ -114,21 +114,21 @@ describe('гейт: файлы git', () => {
     GateHarness.remove(repo);
   });
 
-  it('отслеживаемый файл удалён с диска — пропущен, а не отказ чтения', () => {
+  it('a tracked file deleted from disk is skipped, not a read refusal', () => {
     GateHarness.write(repo, 'gone.env', '\n');
     GateHarness.git(repo, 'add', '-A');
     GateHarness.remove(join(repo, 'gone.env'));
     const result = GateHarness.run([], repo);
-    expect(result.stdout).toContain('просмотрено текстовых файлов: 2');
+    expect(result.stdout).toContain('text files looked at: 2');
     expect(result.status).toBe(0);
   });
 
-  it('символическая ссылка — не содержимое: ни в рабочем дереве, ни в индексе', () => {
+  it('a symbolic link is not content: neither in the working tree nor in the index', () => {
     const outside = GateHarness.tempDir('secrets-link-');
     try {
       GateHarness.write(outside, 'secret.env', `API_TOKEN=${VALUE}\n`);
       symlinkSync(join(outside, 'secret.env'), join(repo, 'linked.env'));
-      // Содержимое ссылки в индексе — путь цели; здесь путь похож на секрет.
+      // The link content in the index is the target path; here the path looks like a secret.
       symlinkSync(`API_TOKEN=${VALUE}`, join(repo, 'target.env'));
       GateHarness.git(repo, 'add', '-A');
 
@@ -139,15 +139,15 @@ describe('гейт: файлы git', () => {
     }
   });
 
-  it('подмодуль в индексе — не содержимое', () => {
+  it('a submodule in the index is not content', () => {
     GateHarness.git(repo, 'add', '-A');
     GateHarness.git(repo, 'update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},vendor/lib`);
     const result = GateHarness.run(['--staged'], repo);
-    expect(result.stdout).toContain('Литеральных секретов нет');
+    expect(result.stdout).toContain('No literal secrets');
     expect(result.status).toBe(0);
   });
 
-  it('двоичный файл (NUL в начале) — не текст: и на диске, и в индексе', () => {
+  it('a binary file (NUL at the start) is not text: neither on disk nor in the index', () => {
     GateHarness.write(
       repo,
       'blob.env',
@@ -158,16 +158,16 @@ describe('гейт: файлы git', () => {
     expect(GateHarness.run(['--staged'], repo).status).toBe(0);
   });
 
-  it('git не найден — причина «нет git», код 2', () => {
-    const result = GateHarness.run([], repo, { ...process.env, PATH: join(repo, 'нет-такого-каталога') });
-    expect(result.stderr).toContain('в окружении нет git');
+  it('git not found: the reason "no git", code 2', () => {
+    const result = GateHarness.run([], repo, { ...process.env, PATH: join(repo, 'no-such-directory') });
+    expect(result.stderr).toContain('there is no git in the environment');
     expect(result.status).toBe(2);
   });
 
-  it('git отказал — в причине команда и ответ git', () => {
-    GateHarness.write(repo, '.git/HEAD', 'не ссылка\n');
+  it('git refused: the reason has the command and the git answer', () => {
+    GateHarness.write(repo, '.git/HEAD', 'not a ref\n');
     const result = GateHarness.run([], repo);
-    expect(result.stderr).toMatch(/ОТКАЗ \(гейт не смог проверить\): git ls-files -z: \S/);
+    expect(result.stderr).toMatch(/REFUSED \(the gate could not check\): git ls-files -z: \S/);
     expect(result.status).toBe(2);
   });
 });

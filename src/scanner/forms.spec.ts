@@ -1,58 +1,58 @@
 import { scanText } from './scan-text';
 
 /**
- * Формы 0.5.0 сверх корпуса: команды и флаги, переменные AUTH/PASS в позиции
- * присваивания, структура YAML, зашифрованное хранение, XML, `=>`, литералы
- * по умолчанию в коде, словарь ключей. У каждой формы пара: «находит» с
- * ключом находки и «не трогает» — та же форма без секрета или похожая форма,
- * где значение секретом не является.
+ * The 0.5.0 forms beyond the corpus: commands and flags, AUTH/PASS variables in an assignment
+ * position, YAML structure, encrypted storage, XML, `=>`, default literals
+ * in code, the key dictionary. Every form has a pair: "finds" with
+ * the finding key and "does not touch": the same form without a secret or a similar form
+ * where the value is not a secret.
  */
 const j = (...parts: string[]): string => parts.join('');
 const b64 = (text: string): string => Buffer.from(text).toString('base64');
 const R = j('Zq8vR2mT7x', 'Lp4Kd9Wn3B');
-/** sha256 пустой строки — вид хэша в примерах документации. */
+/** sha256 of an empty string: a hash kind in documentation examples. */
 const HEX64 = j('e3b0c44298fc1c149afbf4c8996fb924', '27ae41e4649b934ca495991b7852b855');
 
-/** [имя, путь, текст с секретом, ключи находок, тот же путь без секрета]. */
+/** [name, path, text with a secret, finding keys, the same path without a secret]. */
 const FORMS: Array<[name: string, path: string, found: string, keys: string[], quiet: string]> = [
-  // Н3: пароль Redis в compose — строкой команды, переменной клиента, exec-формой, проверкой здоровья.
+  // N3: a Redis password in compose: as a command string, a client variable, the exec form, a healthcheck.
   [
-    '--requirepass в command',
+    '--requirepass in command',
     'docker-compose.yml',
     `    command: redis-server --requirepass "${R}"`,
     ['--requirepass'],
     '    command: redis-server --requirepass "${REDIS_PASSWORD}"',
   ],
   [
-    'REDISCLI_AUTH в environment',
+    'REDISCLI_AUTH in environment',
     'docker-compose.yml',
     `      - REDISCLI_AUTH=${R}`,
     ['REDISCLI_AUTH'],
     '      - REDISCLI_AUTH=${REDIS_PASSWORD}',
   ],
   [
-    'REDISCLI_AUTH картой',
+    'REDISCLI_AUTH as a map',
     'docker-compose.yml',
     `      REDISCLI_AUTH: ${R}`,
     ['REDISCLI_AUTH'],
-    '      REDISCLI_AUTH: ${REDIS_PASSWORD:?нет}',
+    '      REDISCLI_AUTH: ${REDIS_PASSWORD:?missing}',
   ],
   [
-    'exec-форма command',
+    'exec form command',
     'docker-compose.yml',
     `    command: ["redis-server", "--requirepass", "${R}"]`,
     ['--requirepass'],
     '    command: ["redis-server", "--requirepass", "$REDIS_PASSWORD"]',
   ],
   [
-    'exec-форма без кавычек',
+    'exec form without quotes',
     'docker-compose.yml',
     `    command: [redis-server, --requirepass, ${R}]`,
     ['--requirepass'],
     '    command: [redis-server, --appendonly, "yes"]',
   ],
   [
-    'healthcheck exec-форма',
+    'healthcheck exec form',
     'docker-compose.yml',
     `      test: ["CMD", "redis-cli", "-a", "${R}", "ping"]`,
     ['redis-cli -a'],
@@ -66,20 +66,20 @@ const FORMS: Array<[name: string, path: string, found: string, keys: string[], q
     '      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping"]',
   ],
   [
-    'healthcheck строкой',
+    'healthcheck as a string',
     'docker-compose.yml',
     `      test: redis-cli -a '${R}' ping`,
     ['redis-cli -a'],
     '      test: redis-cli -a "$REDIS_PASSWORD" ping',
   ],
   [
-    'список YAML по строкам',
+    'YAML list line by line',
     'k8s/redis.yaml',
     `        args:\n          - --requirepass\n          - ${R}`,
     ['--requirepass'],
     '        args:\n          - --requirepass\n          - $(REDIS_PASSWORD)',
   ],
-  // Флаги команд, привязанные к команде.
+  // Command flags tied to the command.
   [
     'docker login -p',
     'ci/push.sh',
@@ -88,42 +88,42 @@ const FORMS: Array<[name: string, path: string, found: string, keys: string[], q
     'docker run -p 8080:80 -u app image',
   ],
   [
-    'login другой программы — не реестр',
+    'login of another program is not a registry',
     'ci/push.sh',
     `podman login -p ${R} registry.example.com`,
     ['podman login -p'],
     'devserver login -p 3000',
   ],
   [
-    '--password-stdin — не значение',
+    '--password-stdin is not a value',
     'ci/push.sh',
     `echo "$PW" | docker login --password-stdin -u ci ${R}`.replace(R, 'registry.example.com'),
     [],
     'docker login --password-stdin registry.example.com',
   ],
   [
-    'mysql -pПАРОЛЬ слитно',
+    'mysql -pPASSWORD glued',
     'deploy/db.sh',
     `mysql -uroot -p${R} app`,
     ['mysql -p'],
     'mysql -uroot -p application_database',
   ],
   [
-    '--password= любой команды',
+    '--password= of any command',
     'deploy/db.sh',
     `mysqldump --password=${R} app`,
     ['--password'],
     'mysqldump --password="$DB_PASSWORD" app',
   ],
   [
-    '--no-password — не значение',
+    '--no-password is not a value',
     'deploy/db.sh',
     `psql --no-password ${j('application', '_database')}`,
     [],
     'psql --no-password -h db',
   ],
   [
-    '--token-file — путь',
+    '--token-file is a path',
     'deploy/db.sh',
     'vault login --token-file /run/secrets/vault_token_file',
     [],
@@ -186,30 +186,30 @@ const FORMS: Array<[name: string, path: string, found: string, keys: string[], q
     'smbclient //h/s -U app',
   ],
   [
-    'команда в строке кода',
+    'a command in a code string',
     'src/backup.ts',
     `execSync('sshpass -p ${R} ssh backup@host');`,
     ['sshpass -p'],
     'execSync(`sshpass -p ${password} ssh backup@host`);',
   ],
   [
-    'массив аргументов в коде',
+    'an argument array in code',
     'src/backup.ts',
     `spawn('redis-cli', ['-a', '${R}', 'ping']);`,
     ['redis-cli -a'],
     "spawn('redis-cli', ['-a', password, 'ping']);",
   ],
   [
-    'команда во встроенном коде Markdown',
+    'a command in Markdown inline code',
     'docs/ops.md',
-    `Проверка: \`redis-cli -a ${R} ping\``,
+    `Check: \`redis-cli -a ${R} ping\``,
     ['redis-cli -a'],
-    'Проверка: `redis-cli -a <пароль> ping`',
+    'Check: `redis-cli -a <password> ping`',
   ],
-  // Склеенные имена и словарь ключей.
+  // Glued names and the key dictionary.
   ['MYSQL_PWD', 'deploy/run.sh', `MYSQL_PWD=${R} mysql app`, ['MYSQL_PWD'], 'PWD=build-workspace'],
   [
-    'PASSWORD_STDIN — способ, не значение',
+    'PASSWORD_STDIN is a method, not a value',
     'deploy/app.env',
     `DB_PASSWORD=${R}`,
     ['DB_PASSWORD'],
@@ -232,15 +232,15 @@ const FORMS: Array<[name: string, path: string, found: string, keys: string[], q
   ],
   ['BASIC_AUTH', 'deploy/app.env', `BASIC_AUTH=admin:${R}`, ['BASIC_AUTH'], 'AUTH_PROVIDER=keycloak-realm'],
   [
-    'auth в коде — не секрет',
+    'auth in code is not a secret',
     'src/a.ts',
     `const accessTokenSecret = '${R}';`,
     ['accessTokenSecret'],
     "const auth = 'oauth2-client-credentials';",
   ],
-  // Литералы по умолчанию в коде.
+  // Default literals in code.
   [
-    'get(KEY, литерал)',
+    'get(KEY, literal)',
     'src/config.ts',
     `const db = config.get('DB_PASSWORD', '${R}');`,
     ['DB_PASSWORD'],
@@ -254,21 +254,21 @@ const FORMS: Array<[name: string, path: string, found: string, keys: string[], q
     'secret_key = os.getenv("SECRET_KEY")',
   ],
   [
-    '.default(литерал)',
+    '.default(literal)',
     'src/env.ts',
     `  JWT_SECRET: Joi.string().default('${R}'),`,
     ['JWT_SECRET'],
     '  PORT: Joi.number().default(3000),',
   ],
   [
-    'env || литерал',
+    'env || literal',
     'src/env.ts',
     `const apiKey = process.env.API_KEY || '${R}';`,
     ['apiKey'],
     "const region = process.env.REGION || 'ru-central1-a';",
   ],
   [
-    'import.meta.env ?? литерал под чужим ключом',
+    'import.meta.env ?? literal under a foreign key',
     'src/env.ts',
     `const k = import.meta.env.VITE_API_TOKEN ?? '${R}';`,
     ['VITE_API_TOKEN'],
@@ -284,7 +284,7 @@ const FORMS: Array<[name: string, path: string, found: string, keys: string[], q
   ],
   ['Ruby =>', 'config/db.rb', `  :password => "${R}",`, ['password'], '  :password => ENV["DB_PASSWORD"],'],
   [
-    'XML элемент',
+    'XML element',
     'config/settings.xml',
     `<password>${R}</password>`,
     ['password'],
@@ -312,22 +312,22 @@ const FORMS: Array<[name: string, path: string, found: string, keys: string[], q
     '{ "name": "DB_PASSWORD", "valueFrom": "arn:aws:ssm:x" }',
   ],
   [
-    'Maven {зашифровано}',
+    'Maven {encrypted}',
     'config/settings.xml',
     `<password>${R}</password>`,
     ['password'],
     '<password>{COQLCE6DU6GtcS5P=}</password>',
   ],
-  // Структура YAML.
+  // YAML structure.
   [
-    'блок | одной строкой',
+    'block | as one line',
     'deploy/app.yaml',
     `  password: |\n    ${R}\n  user: app`,
     ['password'],
     '  script: |\n    echo start\n    echo done',
   ],
   [
-    'блок | многострочный — текст',
+    'block | multi-line is text',
     'deploy/app.yaml',
     `  password: >-\n    ${R}\n`,
     ['password'],
@@ -341,10 +341,10 @@ const FORMS: Array<[name: string, path: string, found: string, keys: string[], q
     `kind: SealedSecret\nspec:\n  encryptedData:\n    password: ${j('AgBy3i4OJSWK', '+PiTySYZZA2rO43cGDEq')}\n    token: ${j('AgCx9k2LmN', 'pQ7rS1tU3vW5xY7zA9')}\n  template:\n    metadata:\n      name: db`,
   ],
   [
-    'age: ключ — секрет, шифротекст — нет',
+    'age: the key is a secret, the ciphertext is not',
     'deploy/keys.txt',
     j('AGE-SECRET-KEY-1', 'QY7XZ2LK5PMW8RTQY7XZ2LK5PMW8RTQY7XZ2LK5PMW8RTQY7XZ2LK5PMW8RT'.slice(0, 58)),
-    ['токен age'],
+    ['token age'],
     '-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOQ\n-----END AGE ENCRYPTED FILE-----',
   ],
   [
@@ -354,7 +354,7 @@ const FORMS: Array<[name: string, path: string, found: string, keys: string[], q
     ['MasterUserPassword'],
     '      MasterUserPassword: !Ref DbPassword',
   ],
-  // Режим конфигурации по имени файла.
+  // Configuration mode by the file name.
   [
     '.bashrc export',
     'home/.bashrc',
@@ -384,17 +384,17 @@ const FORMS: Array<[name: string, path: string, found: string, keys: string[], q
     ['user'],
     'user app on #9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 ~* +@all',
   ],
-  // Двойная находка: токен в пароле адреса — одна.
+  // A double finding: a token in a URL password gives one.
   [
-    'токен в адресе — одна находка',
+    'token in a URL gives one finding',
     'ci/x.sh',
     `git push https://ci:${j('glpat-', 'aB3dE5fG7hJ9kL1mN2pQ')}@gitlab.example.com/r.git`,
-    ['токен GitLab'],
+    ['token GitLab'],
     'git push https://ci:${CI_JOB_TOKEN}@gitlab.example.com/r.git',
   ],
-  // 0.5.1: ссылка на секрет BuildKit по имени — не литерал; литерал после `--secret` — находка.
+  // 0.5.1: a reference to a BuildKit secret by name is not a literal; a literal after `--secret` is a finding.
   [
-    'BuildKit --secret id=…,env=… в CI',
+    'BuildKit --secret id=…,env=… in CI',
     '.gitlab-ci.yml',
     `    - mytool --secret ${R}`,
     ['--secret'],
@@ -408,51 +408,51 @@ const FORMS: Array<[name: string, path: string, found: string, keys: string[], q
     '    - docker buildx build --secret=id=npmrc,src=.npmrc --secret "id=pip,source=pip.conf" .',
   ],
   [
-    'BuildKit --secret в блоке кода Markdown',
+    'BuildKit --secret in a Markdown code block',
     'docs/build.md',
     ['```bash', `mytool --secret ${R}`, '```'].join('\n'),
     ['--secret'],
     ['```bash', 'docker build --secret id=npm_token,env=NPM_TOKEN .', '```'].join('\n'),
   ],
   [
-    'BuildKit --secret: ключ вне спеки — находка по ключу',
+    'BuildKit --secret: a key outside the spec is a finding by the key',
     '.gitlab-ci.yml',
     `    - docker build --secret id=npm_token,password=${R} .`,
     ['password'],
     '    - docker build --secret id=npm_token,type=env,env=NPM_TOKEN .',
   ],
-  // 0.5.1: экранированная ссылка на переменную удалённой оболочки (`ssh host redis-cli -a \"\$PW\"`) — не литерал.
+  // 0.5.1: an escaped reference to a remote shell variable (`ssh host redis-cli -a \"\$PW\"`) is not a literal.
   [
-    'redis-cli -a \\$PW в команде ssh',
+    'redis-cli -a \\$PW in an ssh command',
     'scripts/smoke-test.sh',
     `ssh "$HOST" redis-cli -a ${R} ping`,
     ['redis-cli -a'],
     'ssh "$HOST" PW=\\$\\(cat /run/secrets/redis\\)\\; redis-cli -a \\"\\$PW\\" ping',
   ],
   [
-    'redis-cli -a \\${PW} в команде ssh',
+    'redis-cli -a \\${PW} in an ssh command',
     'scripts/smoke-test.sh',
     `ssh "$HOST" redis-cli -a \\"${R}\\" ping`,
     ['redis-cli -a'],
     'ssh "$HOST" redis-cli -a \\${REDIS_PASSWORD} ping && ssh "$HOST" redis-cli -a \\$PW ping',
   ],
-  // 0.5.1: том compose «путь:путь[:режим]» — значение путь, а не секрет.
+  // 0.5.1: a compose volume "path:path[:mode]": the value is a path, not a secret.
   [
-    'том compose с режимом',
+    'compose volume with a mode',
     'docker-compose.yml',
     `      - ./metrics-account-key.json:${R}:ro`,
     ['metrics-account-key.json'],
     '      - ./metrics-account-key.json:/run/secrets/metrics-account-key.json:ro',
   ],
   [
-    'том compose в кавычках с режимами',
+    'compose volume in quotes with modes',
     'docker-compose.yml',
     `      - "./metrics-account-key.json:${R}"`,
     ['metrics-account-key.json'],
     '      - "./metrics-account-key.json:/run/secrets/metrics-account-key.json:ro,z"',
   ],
   [
-    'том compose в блоке YAML Markdown',
+    'compose volume in a Markdown YAML block',
     'docs/deploy.md',
     ['```yaml', '    volumes:', `      - ./service-account-key.json:${R}`, '```'].join('\n'),
     ['service-account-key.json'],
@@ -464,67 +464,67 @@ const FORMS: Array<[name: string, path: string, found: string, keys: string[], q
     ].join('\n'),
   ],
   [
-    'ключ внутри json-файла ключа',
+    'a key inside a key json file',
     'deploy/metrics-account-key.json',
     `{"private_key": "${R}"}`,
     ['private_key'],
     '{"private_key": "/run/secrets/metrics-account-key.json:ro"}',
   ],
-  // 0.5.1: ложные находки в реальной эксплуатации — у каждой пара с настоящим секретом в той же позиции.
+  // 0.5.1: false findings in real operation: each has a pair with a real secret in the same position.
   [
-    'константа с SECRET и значением-идентификатором с версией',
+    'a constant with SECRET and an identifier value with a version',
     'src/bookmarks/migration.ts',
     `export const TEAM_SECRET_BOOKMARKS_MIGRATION_KEY = 'team-secret-bookmarks-${R}';`,
     ['TEAM_SECRET_BOOKMARKS_MIGRATION_KEY'],
     "export const TEAM_SECRET_BOOKMARKS_MIGRATION_KEY = 'team-secret-bookmarks-v1';",
   ],
   [
-    'колонка SQL, сравниваемая с колонкой',
+    'an SQL column compared with a column',
     'deploy/queries.yml',
     `  where: ON secret_state.secret_id = ${R}`,
     ['secret_state.secret_id'],
     '  where: ON secret_state.secret_id = secrets.id AND secret_state.project_id = $2',
   ],
   [
-    'адрес с заглушками в комментарии-примере',
+    'a URL with placeholders in an example comment',
     'src/config/database.ts',
-    `// например postgres://app:${R}@db.internal/app`,
-    ['адрес'],
-    '// например postgres://user:secret@host/db, postgres://app:app@localhost/app',
+    `// for example postgres://app:${R}@db.internal/app`,
+    ['url'],
+    '// for example postgres://user:secret@host/db, postgres://app:app@localhost/app',
   ],
   [
-    'адрес с заглушкой в коде — по-прежнему находка',
+    'a URL with a placeholder in code is still a finding',
     'src/config/database.ts',
     "const url = 'postgres://user:secret@host/db';",
-    ['адрес'],
+    ['url'],
     "const url = 'postgres://user:<password>@host/db';",
   ],
   [
-    'sha256 в @example JSDoc',
+    'sha256 in a JSDoc @example',
     'src/secrets/secret.dto.ts',
     `   * @example secretId: '${R}'`,
     ['secretId'],
     `   * @example secretId: '${HEX64}'`,
   ],
   [
-    '64 hex значением ключа в коде — находка',
+    '64 hex as a key value in code is a finding',
     'src/secrets/client.ts',
     `const apiSecret = '${HEX64}';`,
     ['apiSecret'],
     'const apiSecret = process.env.API_SECRET;',
   ],
   [
-    'пример ключа AWS из документации',
+    'an AWS key example from documentation',
     'README.md',
     `AWS_ACCESS_KEY_ID=${j('AKIA', '2OGYBAH6QKZXT7NA')}`,
-    ['токен AWS'],
+    ['token AWS'],
     [
       'AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE',
       'AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
     ].join('\n'),
   ],
   [
-    'пример секретного ключа AWS из документации в .env',
+    'an AWS secret key example from documentation in .env',
     'deploy/app.env',
     `AWS_SECRET_ACCESS_KEY=${j('wJalrXUtnFEMI/K7MDENG/', 'bPxRfiCYzq8vR2mT7xLp4')}`,
     ['AWS_SECRET_ACCESS_KEY'],
@@ -535,21 +535,21 @@ const FORMS: Array<[name: string, path: string, found: string, keys: string[], q
 const keysOf = (path: string, text: string): string[] =>
   scanText(path, `${text}\n`, new Set()).map(({ key }) => key);
 
-describe('формы 0.5.0', () => {
-  it('выборка не выродилась: форм больше 50, у каждой есть находка или явная тишина', () => {
+describe('0.5.0 forms', () => {
+  it('the sample did not degenerate: more than 50 forms, each has a finding or an explicit silence', () => {
     expect(FORMS.length).toBeGreaterThan(50);
     expect(FORMS.filter(([, , , keys]) => keys.length > 0).length).toBeGreaterThan(45);
   });
 
-  it.each(FORMS)('%s: находит ровно указанное', (_name, path, found, keys) => {
+  it.each(FORMS)('%s: finds exactly what is listed', (_name, path, found, keys) => {
     expect(keysOf(path, found)).toEqual(keys);
   });
 
-  it.each(FORMS)('%s: без секрета — тишина', (_name, path, _found, _keys, quiet) => {
+  it.each(FORMS)('%s: without a secret, silence', (_name, path, _found, _keys, quiet) => {
     expect(keysOf(path, quiet)).toEqual([]);
   });
 
-  it('значение в отчёт не попадает', () => {
+  it('the value does not get into the report', () => {
     const reports = FORMS.flatMap(([, path, found]) =>
       scanText(path, `${found}\n`, new Set()).map(({ report }) => report),
     ).join('\n');

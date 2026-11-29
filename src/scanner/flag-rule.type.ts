@@ -1,17 +1,17 @@
 /**
- * Правило флага команды. Режимы значения:
- *  - `password` — пароль любой длины (`redis-cli -a abc`);
- *  - `userpass` — «логин:пароль» (`curl -u`), секрет — пароль;
- *  - `header` — заголовок HTTP (`curl -H "Authorization: Bearer …"`);
- *  - `opensslpass` — `pass:…` OpenSSL (`env:`/`file:` — не литерал);
- *  - `secret` — литерал от порога длины (длинные флаги любой команды).
+ * A command flag rule. Value modes:
+ *  - `password`: a password of any length (`redis-cli -a abc`);
+ *  - `userpass`: "login:password" (`curl -u`), the secret is the password;
+ *  - `header`: an HTTP header (`curl -H "Authorization: Bearer …"`);
+ *  - `opensslpass`: OpenSSL `pass:…` (`env:`/`file:` are not a literal);
+ *  - `secret`: a literal from the length threshold (long flags of any command).
  */
 export interface FlagRule {
   readonly mode: 'password' | 'userpass' | 'header' | 'opensslpass' | 'secret';
-  /** Значение — следующим словом (`-a pass`). */
+  /** The value is the next word (`-a pass`). */
   readonly separate: boolean;
-  /** Значение — слитно (`-ppass`, `-uuser:pass`). */
+  /** The value is glued (`-ppass`, `-uuser:pass`). */
   readonly glued: boolean;
-  /** Разделитель логина и пароля для `userpass`. */
+  /** The separator of login and password for `userpass`. */
   readonly separator?: string;
 }

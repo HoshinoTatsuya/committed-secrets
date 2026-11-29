@@ -4,16 +4,16 @@ import { GateBrokenError } from './gate-broken.error';
 import type { GateConfig } from './gate-config.type';
 import { readJson } from './read-json';
 
-/** Причина записи перечня фикстур короче — не причина. */
+/** A fixture list entry reason shorter than this is not a reason. */
 export const MIN_REASON_LENGTH = 40;
 
 /**
- * Файл поставки и код сервиса: секрет в них — секрет прода, перечень фикстур
- * их не освобождает. Код сервиса — под `serviceCodeRoot`, кроме спек и
- * обвязки тестов (`testCodePatterns`, по умолчанию `spec\.ts$` и `/testing/`).
+ * A delivery file and service code: a secret in them is a production secret, the fixture list
+ * does not exempt them. Service code is under `serviceCodeRoot`, except specs and
+ * test harnesses (`testCodePatterns`, by default `spec\.ts$` and `/testing/`).
  */
 export function isDeliveryFile(path: string, config: GateConfig): boolean {
-  // `re.match` Python: совпадение с начала строки, а не где угодно.
+  // Python `re.match`: a match from the start of the string, not anywhere.
   const delivery = new RegExp(config.deliveryPattern, 'y');
   if (delivery.test(path)) {
     return true;
@@ -25,10 +25,10 @@ export function isDeliveryFile(path: string, config: GateConfig): boolean {
 }
 
 /**
- * Записи перечня и нарушения самого перечня. Запись освобождает `count`
- * находок каждого своего ключа (по умолчанию одну): с 0.5.0 запись — про
- * КОНКРЕТНЫЕ находки, и второй секрет под тем же ключом в том же файле —
- * снова находка, а не «уже разрешено».
+ * List entries and violations of the list itself. An entry exempts `count`
+ * findings of each of its keys (one by default): since 0.5.0 an entry is about
+ * SPECIFIC findings, and a second secret under the same key in the same file is
+ * a finding again, not "already allowed".
  */
 export function loadFixtures(
   source: ConfigSource,
@@ -36,18 +36,18 @@ export function loadFixtures(
 ): { entries: FixtureEntry[]; problems: string[] } {
   const list = readJson(source, config.fixturesPath);
   if (!Array.isArray(list)) {
-    throw new GateBrokenError(`${config.fixturesPath}: ожидался список записей`);
+    throw new GateBrokenError(`${config.fixturesPath}: expected a list of entries`);
   }
   const entries: FixtureEntry[] = [];
   const problems: string[] = [];
   list.forEach((entry: unknown, index) => {
     if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
-      problems.push(`  #${index}: запись — не объект`);
+      problems.push(`  #${index}: the entry is not an object`);
       return;
     }
     const record = entry as { file?: unknown; keys?: unknown; reason?: unknown; count?: unknown };
     if (typeof record.file !== 'string' || record.file === '') {
-      problems.push(`  #${index}: file — не непустая строка`);
+      problems.push(`  #${index}: file is not a non-empty string`);
       return;
     }
     const { file } = record;
@@ -55,20 +55,20 @@ export function loadFixtures(
     const reason = typeof record.reason === 'string' ? record.reason : '';
     if (isDeliveryFile(file, config)) {
       problems.push(
-        `  #${index} ${file}: файл поставки или код сервиса — перечень фикстур его не освобождает`,
+        `  #${index} ${file}: a delivery file or service code; the fixture list does not exempt it`,
       );
     }
     if (keys.length === 0) {
-      problems.push(`  #${index} ${file}: пустой список ключей`);
+      problems.push(`  #${index} ${file}: an empty list of keys`);
     } else if (!keys.every((key) => typeof key === 'string' && key !== '')) {
-      problems.push(`  #${index} ${file}: ключ — не непустая строка`);
+      problems.push(`  #${index} ${file}: a key is not a non-empty string`);
     }
     if ([...reason.trim()].length < MIN_REASON_LENGTH) {
-      problems.push(`  #${index} ${file}: причина короче ${MIN_REASON_LENGTH} знаков`);
+      problems.push(`  #${index} ${file}: the reason is shorter than ${MIN_REASON_LENGTH} characters`);
     }
     const count = record.count ?? 1;
     if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1) {
-      problems.push(`  #${index} ${file}: count — целое число от 1, а не ${JSON.stringify(count)}`);
+      problems.push(`  #${index} ${file}: count must be an integer from 1, not ${JSON.stringify(count)}`);
     }
     entries.push({
       file,

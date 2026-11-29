@@ -1,14 +1,14 @@
-/** Класс файла: какие формы в нём искать. */
+/** A file class: which forms to look for in it. */
 export interface FileKind {
-  /** Значение без кавычек — секрет (.env, YAML, shell, Dockerfile…). */
+  /** An unquoted value is a secret (.env, YAML, shell, Dockerfile…). */
   readonly config: boolean;
   readonly markdown: boolean;
-  /** Структура YAML: блоки `|`, списки, `name`/`value`, `encryptedData`. */
+  /** YAML structure: `|` blocks, lists, `name`/`value`, `encryptedData`. */
   readonly yaml: boolean;
-  /** Директива и значение через пробел (`requirepass …` redis.conf). */
+  /** A directive and a value separated by a space (`requirepass …` in redis.conf). */
   readonly directives: boolean;
   /** `.netrc`: `machine … login … password …`. */
   readonly netrc: boolean;
-  /** `.pgpass`: `хост:порт:база:пользователь:пароль`. */
+  /** `.pgpass`: `host:port:database:user:password`. */
   readonly pgpass: boolean;
 }

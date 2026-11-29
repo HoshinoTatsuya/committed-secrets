@@ -7,24 +7,24 @@ import { PEM_PRIVATE } from './secret-rules';
 import { isLiteralSecret, literalParts } from './secret-value';
 
 /**
- * Секрет в base64: `auth` Docker `config.json`, `*-data` kubeconfig, схема
- * `Basic`. Энтропией base64 не отличить от хэша — поэтому значение
- * декодируется и судится по содержимому: закрытый ключ PEM или
- * «логин:пароль» с паролем, который не заглушка. Значение в отчёт не
- * попадает ни в каком виде — ни base64, ни декодированное.
+ * A secret in base64: `auth` of Docker `config.json`, `*-data` of kubeconfig, the
+ * `Basic` scheme. By entropy base64 cannot be told from a hash, so the value
+ * is decoded and judged by the content: a PEM private key or
+ * "login:password" with a password that is not a placeholder. The value does not get into the report
+ * in any form, neither base64 nor decoded.
  */
 export class Base64Credentials {
   private static readonly BASE64 = /^[A-Za-z0-9+/_-]{8,}={0,2}$/u;
 
-  /** base64 строки `-----BEGIN` — закрытый ключ PEM без ключа рядом. */
+  /** base64 of a `-----BEGIN` line: a PEM private key without a key next to it. */
   private static readonly PEM_BASE64 = /\bLS0tLS1CRUdJTi[A-Za-z0-9+/]{16,}={0,2}/gu;
 
-  /** Ключ, значение которого — base64 учётных данных, а не произвольные данные. */
+  /** A key whose value is base64 of credentials, not arbitrary data. */
   public static appliesTo(key: string): boolean {
     return key.toLowerCase() === 'auth' || /[-_]data$/iu.test(key) || /[a-z]Data$/u.test(key);
   }
 
-  /** Содержимое base64: закрытый ключ, пароль из «логин:пароль» или ничего. */
+  /** base64 content: a private key, the password from "login:password", or nothing. */
   public static decode(value: string): { readonly pem: true } | { readonly password: string } | null {
     if (!Base64Credentials.BASE64.test(value)) {
       return null;
@@ -33,7 +33,7 @@ export class Base64Credentials {
     if (PEM_PRIVATE.test(text)) {
       return { pem: true };
     }
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: управляющие символы — признак двоичных данных, а не текста
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are a sign of binary data, not text
     if (text.includes('�') || /[\x00-\x08\x0e-\x1f]/u.test(text)) {
       return null;
     }
@@ -41,7 +41,7 @@ export class Base64Credentials {
     return pair === null ? null : { password: pair[2] as string };
   }
 
-  /** Значение ключа `auth`/`*-data`: находка, если внутри ключ или пароль. */
+  /** The value of an `auth`/`*-data` key: a finding if there is a key or a password inside. */
   public static judgeKey(
     key: string,
     value: string,
@@ -53,19 +53,19 @@ export class Base64Credentials {
       return;
     }
     if ('pem' in decoded) {
-      sink.add(key, 'base64-private-key', `${key} — закрытый ключ PEM в base64`, value);
+      sink.add(key, 'base64-private-key', `${key}: a PEM private key in base64`, value);
     } else if (isCredential(decoded.password, placeholders)) {
       Base64Credentials.reportPair(key, value, decoded.password, sink);
     }
   }
 
   /**
-   * Значение заголовка авторизации со схемой. `Basic` декодируется: заглушка
-   * в пароле (`user:password`) — не находка; не «логин:пароль» — судится как
-   * литерал. Остальные схемы — токен после схемы. Схема вне списка (`ApiKey`,
-   * `HMAC`, `SSWS`) и сырой токен без схемы (с 0.6.0) — учётные данные судятся,
-   * если похожи на токен (буквы и цифры): одно слово без цифр под ключом
-   * `authorization` (`required`, `disabled`) — настройка, а не секрет.
+   * An authorization header value with a scheme. `Basic` is decoded: a placeholder
+   * in the password (`user:password`) is not a finding; not "login:password" means it is judged as
+   * a literal. Other schemes: the token after the scheme. A scheme outside the list (`ApiKey`,
+   * `HMAC`, `SSWS`) and a raw token without a scheme (since 0.6.0): the credentials are judged
+   * if they look like a token (letters and digits): one word without digits under the key
+   * `authorization` (`required`, `disabled`) is a setting, not a secret.
    */
   public static judgeAuthorization(
     key: string,
@@ -104,7 +104,7 @@ export class Base64Credentials {
     }
   }
 
-  /** `LS0tLS1CRUdJTi…` где угодно: base64 закрытого ключа PEM. */
+  /** `LS0tLS1CRUdJTi…` anywhere: base64 of a PEM private key. */
   public static pemShapes(line: string, sink: LineSink): void {
     if (!line.includes('LS0tLS1CRUdJTi')) {
       return;
@@ -112,7 +112,7 @@ export class Base64Credentials {
     for (const match of line.matchAll(Base64Credentials.PEM_BASE64)) {
       const decoded = Base64Credentials.decode(match[0]);
       if (decoded !== null && 'pem' in decoded) {
-        sink.add('PEM', 'base64-private-key', 'закрытый ключ PEM в base64', match[0]);
+        sink.add('PEM', 'base64-private-key', 'a PEM private key in base64', match[0]);
       }
     }
   }
@@ -121,7 +121,7 @@ export class Base64Credentials {
     sink.add(
       key,
       'base64-credentials',
-      `${key} — base64 «логин:пароль», пароль длиной ${codePoints(password)}`,
+      `${key}: base64 "login:password", a password of length ${codePoints(password)}`,
       encoded,
     );
   }

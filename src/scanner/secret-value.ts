@@ -17,9 +17,9 @@ import {
 import { VOLUME_MODE } from './volume-mode.constant';
 
 /**
- * Литералы значения: само значение или значения по умолчанию подстановок.
- * Подстановка без значения по умолчанию, вызов команды, переменная оболочки,
- * шаблон форматирования — выражение, а не литерал.
+ * The value literals: the value itself or the default values of substitutions.
+ * A substitution without a default value, a command call, a shell variable,
+ * a formatting template are an expression, not a literal.
  */
 export function literalParts(value: string): string[] {
   if (value.includes('${')) {
@@ -31,14 +31,14 @@ export function literalParts(value: string): string[] {
     value.startsWith('$') ||
     value.includes('$(') ||
     value.includes('%s') ||
-    // Интерполяция configparser: `%(DB_PASSWORD)s`.
+    // configparser interpolation: `%(DB_PASSWORD)s`.
     value.includes('%(') ||
     value.includes('{}') ||
     value.includes('{{')
   ) {
     return [];
   }
-  // `Bearer <токен>`: секрет — токен после схемы (пробел иначе снимал значение целиком).
+  // `Bearer <token>`: the secret is the token after the scheme (otherwise the space removed the whole value).
   const scheme = AUTH_SCHEME_VALUE.exec(value);
   if (scheme?.[1] !== undefined) {
     return literalParts(scheme[1]);
@@ -47,9 +47,9 @@ export function literalParts(value: string): string[] {
 }
 
 /**
- * Значение, которое секретом быть не может, — по ФОРМЕ, а не по префиксу.
- * Зашифрованное значение (SOPS `ENC[AES256_GCM,data:…]`, Maven `{…}`) —
- * правильное хранение, а не утечка.
+ * A value that cannot be a secret, by SHAPE, not by prefix.
+ * An encrypted value (SOPS `ENC[AES256_GCM,data:…]`, Maven `{…}`) is
+ * proper storage, not a leak.
  */
 export function isPlaceholder(value: string, placeholders: ReadonlySet<string>): boolean {
   if (DOCUMENTED_EXAMPLE_SECRETS.has(value)) {
@@ -65,21 +65,21 @@ export function isPlaceholder(value: string, placeholders: ReadonlySet<string>):
   if (last !== undefined && (ENV_NAME.test(last) || isSecretKey(last))) {
     return true;
   }
-  // Том compose «путь:путь[:режим]» (`./key.json:/run/secrets/key.json:ro`):
-  // значение — путь в контейнере с режимом монтирования.
+  // A compose volume "path:path[:mode]" (`./key.json:/run/secrets/key.json:ro`):
+  // the value is a path in the container with a mount mode.
   if (FILE_PATH.test(value) || FILE_PATH.test(value.replace(VOLUME_MODE, ''))) {
     return true;
   }
-  // Имя файла или путь без `./` (`gl-secret-detection-report.json` под ключом
-  // отчёта CI, `keys/client-secret.json`): ссылка на файл, а не литерал.
+  // A file name or a path without `./` (`gl-secret-detection-report.json` under the key
+  // of a CI report, `keys/client-secret.json`): a reference to a file, not a literal.
   if (DATA_FILE_NAME.test(value)) {
     return true;
   }
-  // Имя переменной окружения одним словом (`PGPASSWORD`): заглавные буквы, слово секрета в конце.
+  // An environment variable name as one word (`PGPASSWORD`): capital letters, the secret word at the end.
   if (/^[A-Z][A-Z0-9]*$/u.test(value) && namesSecret([value.toLowerCase()])) {
     return true;
   }
-  // Описание словами (`bookmarks-to-saved-secrets`): слово секрета и во множественном числе.
+  // A description in words (`bookmarks-to-saved-secrets`): the secret word in the plural too.
   const described = DESCRIBED.test(value) || DESCRIBED_CAMEL.test(value);
   return (
     described &&
@@ -92,7 +92,7 @@ export function isPlaceholder(value: string, placeholders: ReadonlySet<string>):
 }
 
 export function isLiteralSecret(value: string, placeholders: ReadonlySet<string>): boolean {
-  // Пробел внутри — текст или выражение, а не значение секрета.
+  // A space inside means text or an expression, not a secret value.
   if (codePoints(value) < MIN_SECRET_LENGTH || /\s/u.test(value)) {
     return false;
   }

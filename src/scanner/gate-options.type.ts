@@ -1,14 +1,14 @@
-/** Разобранные аргументы гейта. */
+/** The parsed gate arguments. */
 export interface GateOptions {
-  /** `tree` — файлы git в рабочем дереве (CI); `staged` — индекс (хук); `paths` — явные пути; `history` — блобы истории. */
+  /** `tree`: git files in the working tree (CI); `staged`: the index (hook); `paths`: explicit paths; `history`: history blobs. */
   readonly mode: 'tree' | 'staged' | 'paths' | 'history';
   readonly paths: readonly string[];
-  /** `--staged --full`: весь индекс, а не только изменённое относительно HEAD. */
+  /** `--staged --full`: the whole index, not only what changed relative to HEAD. */
   readonly full: boolean;
-  /** `--since <коммит>`: история от коммита (не включая его) до HEAD; `null` — вся история. */
+  /** `--since <commit>`: history from the commit (not including it) to HEAD; `null` means the whole history. */
   readonly since: string | null;
   readonly format: 'text' | 'json' | 'sarif' | 'gitlab';
-  /** Файл отчёта машинного формата; `null` — stdout. */
+  /** The machine format report file; `null` means stdout. */
   readonly output: string | null;
   readonly writeBaseline: boolean;
 }

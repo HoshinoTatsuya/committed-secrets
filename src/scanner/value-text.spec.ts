@@ -4,9 +4,9 @@ import { runGate } from './run-gate';
 import { valueText } from './value-text';
 
 const STRANGE = [
-  ['без прототипа', (): unknown => Object.create(null)],
+  ['without a prototype', (): unknown => Object.create(null)],
   [
-    'с бросающим toString',
+    'with a throwing toString',
     (): unknown => ({
       toString: () => {
         throw new Error('toString');
@@ -14,7 +14,7 @@ const STRANGE = [
     }),
   ],
   [
-    'с бросающим Symbol.toPrimitive',
+    'with a throwing Symbol.toPrimitive',
     (): unknown => ({
       [Symbol.toPrimitive]: () => {
         throw new Error('toPrimitive');
@@ -23,22 +23,22 @@ const STRANGE = [
   ],
 ] as const;
 
-describe('valueText: текст брошенного значения не бросает', () => {
-  it('значение без прототипа — тег объекта', () => {
+describe('valueText: the text of a thrown value does not throw', () => {
+  it('a value without a prototype gives the object tag', () => {
     expect(valueText(Object.create(null))).toBe('[object Object]');
   });
 
-  it('бросающий toString — message, если это строка', () => {
+  it('a throwing toString gives message if it is a string', () => {
     const value = {
-      message: 'исходная причина',
+      message: 'original reason',
       toString: () => {
         throw new Error('toString');
       },
     };
-    expect(valueText(value)).toBe('исходная причина');
+    expect(valueText(value)).toBe('original reason');
   });
 
-  it('бросающий Symbol.toPrimitive — тег объекта', () => {
+  it('a throwing Symbol.toPrimitive gives the object tag', () => {
     const value = {
       [Symbol.toPrimitive]: () => {
         throw new Error('toPrimitive');
@@ -47,7 +47,7 @@ describe('valueText: текст брошенного значения не бр�
     expect(valueText(value)).toBe('[object Object]');
   });
 
-  it('бросающий геттер message вместе с бросающим toString — запасной текст', () => {
+  it('a throwing message getter together with a throwing toString gives the fallback text', () => {
     const value = Object.create(null, {
       message: {
         get: () => {
@@ -55,25 +55,25 @@ describe('valueText: текст брошенного значения не бр�
         },
       },
     });
-    expect(valueText(value)).toBe('[значение без текста]');
+    expect(valueText(value)).toBe('[value without text]');
   });
 
-  it('обычная ошибка — «Имя: сообщение»', () => {
-    expect(valueText(new TypeError('плохой аргумент'))).toBe('TypeError: плохой аргумент');
+  it('an ordinary error gives "Name: message"', () => {
+    expect(valueText(new TypeError('bad argument'))).toBe('TypeError: bad argument');
   });
 
-  it('строка и undefined — как String()', () => {
-    expect(valueText('текст')).toBe('текст');
+  it('a string and undefined behave like String()', () => {
+    expect(valueText('text')).toBe('text');
     expect(valueText(undefined)).toBe('undefined');
   });
 });
 
 /**
- * Отказ, у которого `String()` бросает, доходит до ветки «гейт не смог
- * проверить»: ответ обязан остаться кодом 2 с текстом, а не TypeError вместо
- * исходного отказа.
+ * A refusal whose `String()` throws reaches the "the gate could not
+ * check" branch: the answer must stay code 2 with a text, not a TypeError instead of
+ * the original refusal.
  */
-describe('runGate: отказ со «странным» значением — понятный отказ, а не TypeError', () => {
+describe('runGate: a refusal with a "strange" value gives a clear refusal, not a TypeError', () => {
   let repo = '';
 
   beforeEach(() => {
@@ -86,15 +86,18 @@ describe('runGate: отказ со «странным» значением — �
     GateHarness.remove(repo);
   });
 
-  it.each(STRANGE)('запись итога бросила значение %s — код 2 и причина в тексте', async (_label, make) => {
-    const errors: string[] = [];
-    const code = await runGate([], repo, {
-      out: () => {
-        throw make();
-      },
-      err: (line) => errors.push(line),
-    });
-    expect(code).toBe(EXIT_CODE.broken);
-    expect(errors).toEqual(['ОТКАЗ (гейт не смог проверить): [object Object]']);
-  });
+  it.each(STRANGE)(
+    'writing the summary threw a value %s: code 2 and the reason in the text',
+    async (_label, make) => {
+      const errors: string[] = [];
+      const code = await runGate([], repo, {
+        out: () => {
+          throw make();
+        },
+        err: (line) => errors.push(line),
+      });
+      expect(code).toBe(EXIT_CODE.broken);
+      expect(errors).toEqual(['REFUSED (the gate could not check): [object Object]']);
+    },
+  );
 });

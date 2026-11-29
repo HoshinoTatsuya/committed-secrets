@@ -1,4 +1,4 @@
-/** Запись индекса или дерева git с содержимым: режим, блоб, путь. */
+/** A git index or tree entry with content: mode, blob, path. */
 export interface IndexEntry {
   readonly mode: string;
   readonly sha: string;

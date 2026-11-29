@@ -1,8 +1,8 @@
-/** Находка в отчёте: без значения; отпечаток — для базовой линии и отслеживания в MR. */
+/** A finding in a report: without the value; the fingerprint is for the baseline and for tracking in an MR. */
 export interface ReportedFinding {
   readonly file: string;
   readonly line: number;
-  /** Коммит, где блоб появился (скан истории), иначе `null`. */
+  /** The commit where the blob appeared (a history scan), otherwise `null`. */
   readonly commit: string | null;
   readonly key: string;
   readonly rule: string;

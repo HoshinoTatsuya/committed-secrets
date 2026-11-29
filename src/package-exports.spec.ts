@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * Пакет — только CLI: программного входа нет, и `exports` закрывает файлы
- * `dist/*` от импорта (гейт не обещает их стабильность). Исполняемый файл
- * запускается по пути из `bin` — карта exports на него не влияет.
+ * The package is a CLI only: there is no programmatic entry, and `exports` closes the
+ * `dist/*` files from import (the gate does not promise their stability). The executable
+ * runs by the path from `bin`: the exports map does not affect it.
  */
 const ROOT = join(__dirname, '..');
 const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
@@ -12,12 +12,12 @@ const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as
   bin: Record<string, string>;
 };
 
-describe('карта exports пакета', () => {
-  it('программных входов нет: только package.json', () => {
+describe('package exports map', () => {
+  it('there are no programmatic entries: only package.json', () => {
     expect(manifest.exports).toEqual({ './package.json': './package.json' });
   });
 
-  it('исполняемый файл существует и грузит собранный сканер', () => {
+  it('the executable exists and loads the built scanner', () => {
     const bins = Object.values(manifest.bin);
     expect(bins).toHaveLength(1);
     const bin = join(ROOT, bins[0] as string);

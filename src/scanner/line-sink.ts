@@ -2,9 +2,9 @@ import { codePoints } from './code-points';
 import type { Finding } from './finding.type';
 
 /**
- * Находки одной строки. Один литерал — одна находка: значение, уже названное
- * одним правилом, второе правило не называет (токен внутри значения ключа,
- * токен в пароле адреса, флаг команды и присваивание в той же строке).
+ * The findings of one line. One literal gives one finding: a value already named
+ * by one rule is not named by a second rule (a token inside a key value,
+ * a token in a URL password, a command flag and an assignment on the same line).
  */
 export class LineSink {
   private readonly secrets: string[] = [];
@@ -16,7 +16,7 @@ export class LineSink {
     private readonly line: number,
   ) {}
 
-  /** `dedupe: false` — находка без значения-литерала (заголовок PEM): не сравнивается с соседями. */
+  /** `dedupe: false`: a finding without a literal value (a PEM header): it is not compared with its neighbours. */
   public add(key: string, rule: string, description: string, secret: string, dedupe = true): void {
     if (
       dedupe &&
@@ -37,8 +37,8 @@ export class LineSink {
     });
   }
 
-  /** Находка «литерал»: ключ и длина, без значения. */
+  /** A "literal" finding: the key and the length, without the value. */
   public literal(key: string, rule: string, value: string): void {
-    this.add(key, rule, `${key} — литерал длиной ${codePoints(value)}`, value);
+    this.add(key, rule, `${key}: a literal of length ${codePoints(value)}`, value);
   }
 }

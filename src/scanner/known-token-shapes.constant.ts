@@ -1,12 +1,12 @@
 /**
- * Токены с известным префиксом — секрет по ФОРМЕ, под любым ключом (`auth:`,
- * `headers.Authorization`, логин в URL `https://ghp_…@host`). Только формы с
- * длинным хвостом фиксированного алфавита: короткий или общий префикс дал бы
- * шум, и гейт отключили бы.
+ * Tokens with a known prefix are a secret by SHAPE, under any key (`auth:`,
+ * `headers.Authorization`, a login in a URL `https://ghp_…@host`). Only shapes with
+ * a long tail of a fixed alphabet: a short or common prefix would give
+ * noise, and the gate would be turned off.
  */
 /**
- * `hints` — подстроки, без которых форма в строке невозможна: дешёвая отсечка
- * перед регулярным выражением (форм полтора десятка, строк — миллионы).
+ * `hints` are substrings without which the shape cannot be in the line: a cheap cutoff
+ * before the regular expression (there are fifteen or so shapes, and millions of lines).
  */
 export const KNOWN_TOKEN_SHAPES: ReadonlyArray<{
   readonly kind: string;
@@ -18,7 +18,7 @@ export const KNOWN_TOKEN_SHAPES: ReadonlyArray<{
     hints: ['ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_', 'github_pat_'],
     pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})\b/g,
   },
-  // С 0.5.0 — все виды токенов GitLab: личный, раннера, развёртывания, триггера, агента…
+  // Since 0.5.0, all kinds of GitLab tokens: personal, runner, deploy, trigger, agent…
   {
     kind: 'GitLab',
     hints: ['gl'],
@@ -29,7 +29,7 @@ export const KNOWN_TOKEN_SHAPES: ReadonlyArray<{
   { kind: 'Google', hints: ['AIza'], pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g },
   { kind: 'Stripe', hints: ['_live_'], pattern: /\b(?:sk|rk)_live_[0-9A-Za-z]{16,}\b/g },
   { kind: 'npm', hints: ['npm_'], pattern: /\bnpm_[A-Za-z0-9]{36}\b/g },
-  // Ключи OpenAI: проектный/сервисный префикс или маркер `T3BlbkFJ` (base64 «OpenAI»).
+  // OpenAI keys: a project/service prefix or the `T3BlbkFJ` marker (base64 of "OpenAI").
   {
     kind: 'OpenAI',
     hints: ['sk-'],
@@ -41,7 +41,7 @@ export const KNOWN_TOKEN_SHAPES: ReadonlyArray<{
     hints: ['eyJ'],
     pattern: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,}/g,
   },
-  // Yandex Cloud: OAuth `y0_`, IAM `t1.9eu…`, API-ключ `AQVN…`.
+  // Yandex Cloud: OAuth `y0_`, IAM `t1.9eu…`, API key `AQVN…`.
   { kind: 'Yandex OAuth', hints: ['y0_', 'y1_', 'y2_', 'y3_'], pattern: /\by[0-3]_[A-Za-z0-9_-]{40,}/g },
   {
     kind: 'Yandex IAM',
@@ -52,8 +52,8 @@ export const KNOWN_TOKEN_SHAPES: ReadonlyArray<{
   { kind: 'age', hints: ['AGE-SECRET-KEY-1'], pattern: /\bAGE-SECRET-KEY-1[0-9A-Z]{58}\b/g },
 ];
 
-/** Закрытый ключ PGP: тот же класс, что PEM. */
+/** A PGP private key: the same class as PEM. */
 export const PGP_PRIVATE = /-----BEGIN PGP PRIVATE KEY BLOCK-----/u;
 
-/** Значение заголовка авторизации: схема и токен через пробел. */
+/** An authorization header value: the scheme and the token separated by a space. */
 export const AUTH_SCHEME_VALUE = /^(?:Bearer|Basic|Token|Bot)\s+(\S+)$/iu;

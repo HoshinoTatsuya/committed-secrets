@@ -1,14 +1,14 @@
 /**
- * Текст файла или `null` для двоичного. UTF-16 (с BOM или без — по нулям через
- * байт в начале) — текст: секрет в файле, сохранённом редактором Windows,
- * остаётся секретом, а NUL каждого второго байта прежде делал его «двоичным».
+ * The file text or `null` for a binary one. UTF-16 (with or without a BOM, detected by zeros every other
+ * byte at the start) is text: a secret in a file saved by a Windows editor
+ * stays a secret, while the NUL of every second byte used to make it "binary".
  */
 export function textOf(data: Buffer): string | null {
   if (data.length >= 2 && data[0] === 0xff && data[1] === 0xfe) {
     return data.subarray(2).toString('utf16le');
   }
   if (data.length >= 2 && data[0] === 0xfe && data[1] === 0xff) {
-    // Нечётный хвост отбрасывается, как и без BOM ниже: swap16 на нечётной длине бросает RangeError.
+    // An odd tail is dropped, as without a BOM below: swap16 on an odd length throws a RangeError.
     const body = data.subarray(2, data.length - (data.length % 2));
     return Buffer.from(body).swap16().toString('utf16le');
   }
@@ -17,7 +17,7 @@ export function textOf(data: Buffer): string | null {
     const text = data.toString('utf8');
     return text.startsWith('﻿') ? text.slice(1) : text;
   }
-  // Без BOM: в тексте ASCII на UTF-16 ноль — почти каждый второй байт, и только он.
+  // Without a BOM: in ASCII text in UTF-16 a zero is almost every second byte, and only it.
   const pairs = head.length >> 1;
   let evenZero = 0;
   let oddZero = 0;

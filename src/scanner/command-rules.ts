@@ -9,10 +9,10 @@ import { isLiteralSecret, literalParts } from './secret-value';
 import type { ShellToken } from './shell-token.type';
 
 /**
- * Секрет в командной строке. Короткий флаг значит пароль только у своей
- * команды (`-p` у `sshpass` — пароль, у `docker run` — порты), поэтому
- * короткие флаги привязаны к команде; длинный флаг, последнее слово которого
- * называет секрет (`--requirepass`, `--api-key`), — у любой команды.
+ * A secret in a command line. A short flag means a password only for its own
+ * command (`-p` for `sshpass` is a password, for `docker run` ports), so
+ * short flags are tied to a command; a long flag whose last word
+ * names a secret (`--requirepass`, `--api-key`) counts for any command.
  */
 export class CommandRules {
   private static readonly PASSWORD: FlagRule = { mode: 'password', separate: true, glued: false };
@@ -33,25 +33,25 @@ export class CommandRules {
   private static readonly SECRET: FlagRule = { mode: 'secret', separate: true, glued: false };
 
   /**
-   * Спека секрета BuildKit (`docker build --secret id=npm_token,env=NPM_TOKEN`,
-   * `src=.npmrc`): ссылка на секрет по имени переменной или файла, а не его
-   * значение. Ключи — закрытый набор и `id` обязателен: чужой ключ
-   * (`id=x,password=…`) спекой не считается.
+   * A BuildKit secret spec (`docker build --secret id=npm_token,env=NPM_TOKEN`,
+   * `src=.npmrc`): a reference to a secret by variable or file name, not its
+   * value. The keys are a closed set and `id` is required: a foreign key
+   * (`id=x,password=…`) is not considered a spec.
    */
   private static readonly BUILD_SECRET_SPEC =
     /^(?=(?:[^,]*,)*id=[^,]+(?:,|$))(?:id|env|src|source|type|required)=[^,=\s]*(?:,(?:id|env|src|source|type|required)=[^,=\s]*)*$/u;
 
   /**
-   * Экранированная ссылка на переменную (`\$PW`, `\${PW}`, `\"\$PW\"`) в
-   * команде для другой оболочки (`ssh host redis-cli -a \"\$PW\"`): в этой
-   * оболочке слово литерально, но его значение — имя переменной, а не пароль.
-   * Экранированные кавычки вокруг (`\"\$PW\"`) — часть слова и для удалённой
-   * оболочки двойные: ссылка та же.
+   * An escaped variable reference (`\$PW`, `\${PW}`, `\"\$PW\"`) in
+   * a command for another shell (`ssh host redis-cli -a \"\$PW\"`): in this
+   * shell the word is literal, but its value is a variable name, not a password.
+   * The escaped quotes around it (`\"\$PW\"`) are part of the word and are double quotes for the remote
+   * shell too: the reference is the same.
    */
   private static readonly VARIABLE_REFERENCE =
     /^("?)\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\})\1$/u;
 
-  /** `mysql -p` отдельно — запрос пароля, а следующее слово — имя базы: только слитно. */
+  /** `mysql -p` separately is a password prompt, and the next word is the database name: only glued. */
   private static readonly MYSQL: Readonly<Record<string, FlagRule>> = {
     '-p': { mode: 'password', separate: false, glued: true },
   };
@@ -62,7 +62,7 @@ export class CommandRules {
 
   private static readonly LDAP: Readonly<Record<string, FlagRule>> = { '-w': CommandRules.PASSWORD_GLUED };
 
-  /** Флаги по командам. Имя команды — последний сегмент пути слова (`/usr/bin/curl`). */
+  /** Flags by command. The command name is the last path segment of the word (`/usr/bin/curl`). */
   public static readonly COMMANDS: Readonly<Record<string, Readonly<Record<string, FlagRule>>>> = {
     'redis-cli': { '-a': CommandRules.PASSWORD, '--pass': CommandRules.PASSWORD },
     sshpass: { '-p': CommandRules.PASSWORD_GLUED },
@@ -99,11 +99,11 @@ export class CommandRules {
       '-pass': CommandRules.OPENSSL,
       '-k': CommandRules.PASSWORD,
     },
-    // `login` — флаги только после клиента реестра (`docker login -p`).
+    // `login`: flags only after a registry client (`docker login -p`).
     login: { '-p': CommandRules.PASSWORD, '--password': CommandRules.PASSWORD },
   };
 
-  /** Клиенты реестра, у которых `login -p` — пароль. */
+  /** Registry clients for which `login -p` is a password. */
   private static readonly REGISTRY_CLIENTS: ReadonlySet<string> = new Set([
     'docker',
     'podman',
@@ -116,9 +116,9 @@ export class CommandRules {
   ]);
 
   /**
-   * Находки списка слов. `from` — номер слова, начиная с которого значения
-   * судятся: список YAML дорастает строка за строкой, и каждое значение
-   * называется один раз.
+   * Findings of a word list. `from` is the word number from which values
+   * are judged: a YAML list grows line by line, and every value
+   * is named once.
    */
   public static evaluate(
     tokens: readonly ShellToken[],
@@ -197,7 +197,7 @@ export class CommandRules {
     });
   }
 
-  /** `KEY=значение` в позиции присваивания: перед командой, `-e`, `--build-arg`, `-o user=…,password=…`. */
+  /** `KEY=value` in an assignment position: before the command, `-e`, `--build-arg`, `-o user=…,password=…`. */
   private static assignments(
     token: ShellToken,
     sink: LineSink,
@@ -210,7 +210,7 @@ export class CommandRules {
     for (const part of token.text.split(',')) {
       const match = /^([A-Za-z_][A-Za-z0-9_.-]*)=(.+)$/su.exec(part);
       if (match !== null && match[1] === '_auth' && Base64Credentials.decode(match[2] as string) !== null) {
-        // `_auth` .npmrc — base64 «логин:пароль»: по содержимому, как в TextScanner.keyValues.
+        // `_auth` in .npmrc is base64 "login:password": by the content, as in TextScanner.keyValues.
         Base64Credentials.judgeKey('_auth', match[2] as string, sink, placeholders);
       } else if (match !== null && isSecretKey(match[1] as string)) {
         CommandRules.judge(
@@ -224,7 +224,7 @@ export class CommandRules {
     }
   }
 
-  /** Последнее слово флага называет секрет: `--admin-password` да, `--password-file` нет. */
+  /** The last word of a flag names a secret: `--admin-password` yes, `--password-file` no. */
   private static lastWordNamesSecret(flag: string): boolean {
     const words = wordsOf(flag);
     const last = words.at(-1);
@@ -241,7 +241,7 @@ export class CommandRules {
     sink: LineSink,
     placeholders: ReadonlySet<string>,
   ): void {
-    // Подстановка без значения по умолчанию — не литерал; `${X:-литерал}` — литерал.
+    // A substitution without a default value is not a literal; `${X:-literal}` is a literal.
     const parts = token.literal ? [token.text] : token.text.includes('${') ? literalParts(token.text) : [];
     for (const part of parts) {
       if (rule.mode === 'secret' || rule.mode === 'header') {

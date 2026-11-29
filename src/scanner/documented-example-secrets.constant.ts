@@ -1,7 +1,7 @@
 /**
- * Значения-примеры из документации поставщиков — опубликованы как заведомо
- * недействительные (AWS: «AKIAIOSFODNN7EXAMPLE»). Закрытый набор точных
- * значений: похожий по форме ключ остаётся находкой.
+ * Example values from vendor documentation, published as deliberately
+ * invalid (AWS: "AKIAIOSFODNN7EXAMPLE"). A closed set of exact
+ * values: a key of a similar shape stays a finding.
  */
 export const DOCUMENTED_EXAMPLE_SECRETS: ReadonlySet<string> = new Set([
   'AKIAIOSFODNN7EXAMPLE',

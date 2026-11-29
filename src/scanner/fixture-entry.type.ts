@@ -1,4 +1,4 @@
-/** Запись перечня фикстур: файл, ключи и сколько находок КАЖДОГО ключа она освобождает. */
+/** A fixture list entry: the file, the keys and how many findings of EACH key it exempts. */
 export interface FixtureEntry {
   readonly file: string;
   readonly keys: readonly string[];

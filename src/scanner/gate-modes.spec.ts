@@ -4,15 +4,15 @@ import { join } from 'node:path';
 import { GateHarness } from '../testing/gate-harness';
 
 /**
- * Режимы гейта 0.5.0: проверка конфигурации, счёт находок в записи фикстуры,
- * индекс как источник мерила в `--staged`, скан изменённого, история,
- * базовая линия, машинные форматы и маскирование значения во всех них.
+ * The 0.5.0 gate modes: configuration checking, counting findings in a fixture entry,
+ * the index as the source of the measure in `--staged`, scanning the changes, history,
+ * the baseline, machine formats and value masking in all of them.
  */
 const { VALUE } = GateHarness;
 const OTHER = ['Wk7', 'pL3nB8qR2x'].join('');
-const reason = 'пароль одноразового контейнера спек на 127.0.0.1, задаётся харнессом тестов';
+const reason = 'a one-off spec container password on 127.0.0.1, set by the test harness';
 
-describe('конфигурация: типы полей', () => {
+describe('configuration: field types', () => {
   let repo = '';
 
   beforeEach(() => {
@@ -25,33 +25,33 @@ describe('конфигурация: типы полей', () => {
   });
 
   it.each([
-    ['строка с разделителем', '1,500'],
-    ['строка-число', '1500'],
-    ['дробное', 1.5],
-    ['отрицательное', -1],
+    ['a string with a separator', '1,500'],
+    ['a numeric string', '1500'],
+    ['a fraction', 1.5],
+    ['negative', -1],
     ['null', null],
-  ])('minFiles — %s: отказ «не смог проверить», а не выключенный порог', (_name, minFiles) => {
+  ])('minFiles %s: a "could not check" refusal, not a disabled threshold', (_name, minFiles) => {
     GateHarness.writeConfig(repo, { ...GateHarness.config(1), minFiles });
     const result = GateHarness.run([], repo);
-    expect(result.stderr).toContain('minFiles — целое число от 0');
+    expect(result.stderr).toContain('minFiles must be an integer from 0');
     expect(result.status).toBe(2);
   });
 
-  it('неизвестный ключ (опечатка) — отказ с именем ключа', () => {
+  it('an unknown key (a typo) is a refusal with the key name', () => {
     GateHarness.writeConfig(repo, { ...GateHarness.config(1), extraPlaceholder: ['x'] });
     const result = GateHarness.run([], repo);
-    expect(result.stderr).toContain('неизвестные ключи: extraPlaceholder');
+    expect(result.stderr).toContain('has unknown keys: extraPlaceholder');
     expect(result.status).toBe(2);
   });
 
-  it('deliveryPattern не регулярное выражение — отказ', () => {
+  it('deliveryPattern that is not a regular expression is a refusal', () => {
     GateHarness.writeConfig(repo, { ...GateHarness.config(1), deliveryPattern: '(' });
     const result = GateHarness.run([], repo);
-    expect(result.stderr).toContain('deliveryPattern — не регулярное выражение');
+    expect(result.stderr).toContain('deliveryPattern is not a regular expression');
     expect(result.status).toBe(2);
   });
 
-  it('testCodePatterns: своя форма спек освобождает, без неё — код сервиса', () => {
+  it('testCodePatterns: a custom spec form exempts, without it the file is service code', () => {
     GateHarness.write(repo, 'src/db/harness.test.ts', `const password = '${VALUE}';\n`);
     GateHarness.write(
       repo,
@@ -60,24 +60,24 @@ describe('конфигурация: типы полей', () => {
     );
     GateHarness.git(repo, 'add', '-A');
     expect(GateHarness.run([], repo).stderr).toContain(
-      '#0 src/db/harness.test.ts: файл поставки или код сервиса',
+      '#0 src/db/harness.test.ts: a delivery file or service code',
     );
     GateHarness.writeConfig(repo, { ...GateHarness.config(1), testCodePatterns: ['\\.test\\.ts$'] });
     expect(GateHarness.run([], repo).status).toBe(0);
   });
 
   it.each([['--stagged'], ['--full'], ['--format', 'xml'], ['--since']])(
-    'аргументы %j — отказ с причиной, а не «нет файлов»',
+    'arguments %j: a refusal with a reason, not "no files"',
     (...args) => {
       const result = GateHarness.run(args, repo);
-      expect(result.stderr).not.toContain('нет файлов');
-      expect(result.stderr).toContain('ОТКАЗ (гейт не смог проверить)');
+      expect(result.stderr).not.toContain('no files');
+      expect(result.stderr).toContain('REFUSED (the gate could not check)');
       expect(result.status).toBe(2);
     },
   );
 });
 
-describe('перечень фикстур: запись освобождает конкретные находки', () => {
+describe('fixture list: an entry exempts specific findings', () => {
   let repo = '';
 
   beforeEach(() => {
@@ -94,38 +94,38 @@ describe('перечень фикстур: запись освобождает �
     return GateHarness.run([], repo);
   };
 
-  it('второй секрет под тем же ключом — находка, запись освобождает одну', () => {
+  it('a second secret under the same key is a finding, the entry exempts one', () => {
     GateHarness.write(repo, 'test/a.env', `REDIS_PASSWORD=${VALUE}\nREDIS_PASSWORD=${OTHER}\n`);
     const result = withFixtures([{ file: 'test/a.env', keys: ['REDIS_PASSWORD'], reason }]);
     expect(GateHarness.flagged(result.stderr, repo)).toEqual(['test/a.env:2']);
     expect(result.status).toBe(1);
   });
 
-  it('count: 2 — обе освобождены', () => {
+  it('count: 2 exempts both', () => {
     GateHarness.write(repo, 'test/a.env', `REDIS_PASSWORD=${VALUE}\nREDIS_PASSWORD=${OTHER}\n`);
     const result = withFixtures([{ file: 'test/a.env', keys: ['REDIS_PASSWORD'], count: 2, reason }]);
-    expect(result.stdout).toContain('фикстур по перечню: 2');
+    expect(result.stdout).toContain('fixtures by the list: 2');
     expect(result.status).toBe(0);
   });
 
-  it('count больше найденного — запись устарела, с числами', () => {
+  it('count above what was found: the entry is stale, with the numbers', () => {
     GateHarness.write(repo, 'test/a.env', `REDIS_PASSWORD=${VALUE}\n`);
     const result = withFixtures([{ file: 'test/a.env', keys: ['REDIS_PASSWORD'], count: 2, reason }]);
     expect(result.stderr).toContain(
-      'test/a.env · REDIS_PASSWORD: находок 1, запись освобождает 2 — запись устарела',
+      'test/a.env · REDIS_PASSWORD: 1 finding(s), the entry exempts 2; the entry is stale',
     );
     expect(result.status).toBe(1);
   });
 
-  it.each([[0], [1.5], ['2']])('count %j — нарушение перечня', (count) => {
+  it.each([[0], [1.5], ['2']])('count %j is a list violation', (count) => {
     GateHarness.write(repo, 'test/a.env', `REDIS_PASSWORD=${VALUE}\n`);
     const result = withFixtures([{ file: 'test/a.env', keys: ['REDIS_PASSWORD'], count, reason }]);
-    expect(result.stderr).toContain('count — целое число от 1');
+    expect(result.stderr).toContain('count must be an integer from 1');
     expect(result.status).toBe(1);
   });
 });
 
-describe('--staged: мерило и содержимое — из индекса', () => {
+describe('--staged: the measure and the content come from the index', () => {
   let repo = '';
 
   beforeEach(() => {
@@ -139,48 +139,48 @@ describe('--staged: мерило и содержимое — из индекса
 
   const fixture = [{ file: 'test/a.env', keys: ['REDIS_PASSWORD'], reason }];
 
-  it('запись перечня на диске, но не в индексе, коммит не освобождает', () => {
+  it('a list entry on disk but not in the index does not exempt the commit', () => {
     GateHarness.git(repo, 'add', '-A');
     GateHarness.write(repo, GateHarness.FIXTURES_LIST, JSON.stringify(fixture));
     const staged = GateHarness.run(['--staged'], repo);
     expect(GateHarness.flagged(staged.stderr, repo)).toEqual(['test/a.env:1']);
     expect(staged.status).toBe(1);
-    // Контроль: рабочее дерево судится перечнем с диска.
+    // Control: the working tree is judged by the list from disk.
     expect(GateHarness.run([], repo).status).toBe(0);
     GateHarness.git(repo, 'add', '-A');
     expect(GateHarness.run(['--staged'], repo).status).toBe(0);
   });
 
-  it('конфигурация есть только на диске — отказ «нет в индексе»', () => {
+  it('the configuration exists only on disk: a "not in the index" refusal', () => {
     const result = GateHarness.run(['--staged'], repo);
-    expect(result.stderr).toContain('нет committed-secrets.json в индексе');
+    expect(result.stderr).toContain('no committed-secrets.json in the index');
     expect(result.status).toBe(2);
   });
 
-  describe('скан изменённого относительно HEAD', () => {
+  describe('scanning the changes relative to HEAD', () => {
     beforeEach(() => {
       GateHarness.write(repo, GateHarness.FIXTURES_LIST, JSON.stringify(fixture));
-      // Секрет уже в истории (коммит без хука): хук нового коммита его не судит.
+      // The secret is already in history (a commit without the hook): the hook of a new commit does not judge it.
       GateHarness.write(repo, 'deploy/old.env', `API_TOKEN=${VALUE}\n`);
       GateHarness.git(repo, 'add', '-A');
-      GateHarness.git(repo, 'commit', '-qm', 'база');
+      GateHarness.git(repo, 'commit', '-qm', 'base');
       GateHarness.write(repo, 'src/new.ts', 'export const x = 1;\n');
       GateHarness.git(repo, 'add', 'src/new.ts');
     });
 
-    it('изменённое чисто — зелёный, хотя в неизменённом файле секрет', () => {
+    it('the changes are clean: green, although an unchanged file has a secret', () => {
       const result = GateHarness.run(['--staged'], repo);
-      expect(result.stdout).toContain('в индексе файлов: 5, проверено изменённых: 2');
+      expect(result.stdout).toContain('files in the index: 5, changed ones checked: 2');
       expect(result.status).toBe(0);
     });
 
-    it('--full — весь индекс: находка в неизменённом', () => {
+    it('--full is the whole index: a finding in an unchanged file', () => {
       const result = GateHarness.run(['--staged', '--full'], repo);
       expect(GateHarness.flagged(result.stderr, repo)).toEqual(['deploy/old.env:1']);
       expect(result.status).toBe(1);
     });
 
-    it('изменён перечень фикстур — мерило другое: весь индекс', () => {
+    it('the fixture list changed, the measure is different: the whole index', () => {
       GateHarness.write(repo, GateHarness.FIXTURES_LIST, `${JSON.stringify(fixture, null, 1)}\n`);
       GateHarness.git(repo, 'add', '-A');
       expect(GateHarness.flagged(GateHarness.run(['--staged'], repo).stderr, repo)).toEqual([
@@ -188,17 +188,17 @@ describe('--staged: мерило и содержимое — из индекса
       ]);
     });
 
-    it('файл перечня фикстур читается всегда: устаревшая запись видна', () => {
+    it('the fixture list file is always read: a stale entry is visible', () => {
       GateHarness.write(repo, 'test/a.env', 'REDIS_PASSWORD=\n');
-      GateHarness.git(repo, 'commit', '-qam', 'секрет убран');
+      GateHarness.git(repo, 'commit', '-qam', 'secret removed');
       GateHarness.write(repo, 'src/new.ts', 'export const x = 2;\n');
       GateHarness.git(repo, 'add', 'src/new.ts');
       const result = GateHarness.run(['--staged'], repo);
-      expect(result.stderr).toContain('test/a.env · REDIS_PASSWORD: в файле такой находки нет');
+      expect(result.stderr).toContain('test/a.env · REDIS_PASSWORD: the file has no such finding');
       expect(result.status).toBe(1);
     });
 
-    it('новый секрет в изменённом — находка', () => {
+    it('a new secret in the changes is a finding', () => {
       GateHarness.write(repo, 'src/new.ts', `export const apiKey = '${OTHER}';\n`);
       GateHarness.git(repo, 'add', 'src/new.ts');
       expect(GateHarness.flagged(GateHarness.run(['--staged'], repo).stderr, repo)).toEqual(['src/new.ts:1']);
@@ -206,7 +206,7 @@ describe('--staged: мерило и содержимое — из индекса
   });
 });
 
-describe('скан истории', () => {
+describe('history scan', () => {
   let repo = '';
   let first = '';
 
@@ -214,45 +214,45 @@ describe('скан истории', () => {
     repo = GateHarness.repo('secrets-history-');
     GateHarness.write(repo, 'deploy/app.env', `API_TOKEN=${VALUE}\n`);
     GateHarness.git(repo, 'add', '-A');
-    GateHarness.git(repo, 'commit', '-qm', 'секрет');
+    GateHarness.git(repo, 'commit', '-qm', 'secret');
     first = GateHarness.git(repo, 'rev-parse', 'HEAD').stdout.trim();
     GateHarness.write(repo, 'deploy/app.env', 'API_TOKEN=${API_TOKEN}\n');
-    GateHarness.git(repo, 'commit', '-qam', 'секрет убран');
+    GateHarness.git(repo, 'commit', '-qam', 'secret removed');
   });
 
   afterEach(() => {
     GateHarness.remove(repo);
   });
 
-  it('удалённый из дерева секрет — в истории, с коммитом', () => {
+  it('a secret removed from the tree is in history, with the commit', () => {
     expect(GateHarness.run([], repo).status).toBe(0);
     const result = GateHarness.run(['--history'], repo);
     expect(GateHarness.flagged(result.stderr, repo)).toEqual(['deploy/app.env:1']);
-    expect(result.stderr).toContain(`(коммит ${first.slice(0, 12)})`);
+    expect(result.stderr).toContain(`(commit ${first.slice(0, 12)})`);
     expect(result.stderr).not.toContain(VALUE);
     expect(result.status).toBe(1);
   });
 
-  it('--since <коммит> — только после него', () => {
+  it('--since <commit>: only after it', () => {
     const result = GateHarness.run(['--since', first], repo);
-    expect(result.stdout).toContain('просмотрено коммитов: 1');
+    expect(result.stdout).toContain('commits looked at: 1');
     expect(result.status).toBe(0);
   });
 
-  it('--since HEAD — пустой диапазон: выборка выродилась', () => {
+  it('--since HEAD: an empty range, the sample degenerated', () => {
     const result = GateHarness.run(['--since', 'HEAD'], repo);
-    expect(result.stderr).toContain('нет коммитов');
+    expect(result.stderr).toContain('has no commits');
     expect(result.status).toBe(2);
   });
 
-  it('--since несуществующего коммита — отказ', () => {
-    const result = GateHarness.run(['--since', 'нет-такого'], repo);
-    expect(result.stderr).toContain('такого коммита нет');
+  it('--since a non-existent commit is a refusal', () => {
+    const result = GateHarness.run(['--since', 'no-such-commit'], repo);
+    expect(result.stderr).toContain('no such commit');
     expect(result.status).toBe(2);
   });
 });
 
-describe('базовая линия', () => {
+describe('baseline', () => {
   let repo = '';
   const BASELINE = 'committed-secrets.baseline.json';
 
@@ -266,9 +266,9 @@ describe('базовая линия', () => {
     GateHarness.remove(repo);
   });
 
-  it('принятые находки — зелёный; в файле линии значения нет', () => {
+  it('accepted findings are green; the baseline file has no value', () => {
     const write = GateHarness.run(['--write-baseline'], repo);
-    expect(write.stdout).toContain('записей 1');
+    expect(write.stdout).toContain('1 entries');
     const text = readFileSync(join(repo, BASELINE), 'utf8');
     expect(text).not.toContain(VALUE);
     expect(JSON.parse(text).findings).toEqual([
@@ -276,13 +276,13 @@ describe('базовая линия', () => {
     ]);
     GateHarness.git(repo, 'add', '-A');
     const result = GateHarness.run([], repo);
-    expect(result.stdout).toContain('по базовой линии: 1');
+    expect(result.stdout).toContain('by baseline: 1');
     expect(result.status).toBe(0);
   });
 
-  it('сдвиг строки — та же находка; новое значение — новая находка', () => {
+  it('a shifted line is the same finding; a new value is a new finding', () => {
     GateHarness.run(['--write-baseline'], repo);
-    GateHarness.write(repo, 'deploy/app.env', `# сверху\n\nAPI_TOKEN=${VALUE}\n`);
+    GateHarness.write(repo, 'deploy/app.env', `# on top\n\nAPI_TOKEN=${VALUE}\n`);
     GateHarness.git(repo, 'add', '-A');
     expect(GateHarness.run([], repo).status).toBe(0);
     GateHarness.write(repo, 'deploy/app.env', `API_TOKEN=${VALUE}\nAPI_TOKEN=${OTHER}\n`);
@@ -291,7 +291,7 @@ describe('базовая линия', () => {
     expect(result.status).toBe(1);
   });
 
-  it('то же место, другое значение — новая находка', () => {
+  it('the same place, another value: a new finding', () => {
     GateHarness.run(['--write-baseline'], repo);
     GateHarness.write(repo, 'deploy/app.env', `API_TOKEN=${OTHER}\n`);
     GateHarness.git(repo, 'add', '-A');
@@ -300,27 +300,27 @@ describe('базовая линия', () => {
     expect(result.status).toBe(1);
   });
 
-  it('секрет убран — запись линии без находки названа, но не отказ', () => {
+  it('the secret removed: a baseline entry without a finding is named, but not a refusal', () => {
     GateHarness.run(['--write-baseline'], repo);
     GateHarness.write(repo, 'deploy/app.env', 'API_TOKEN=\n');
     GateHarness.git(repo, 'add', '-A');
     const result = GateHarness.run([], repo);
-    expect(result.stdout).toContain('записей без находки: 1');
+    expect(result.stdout).toContain('entries without a finding: 1');
     expect(result.status).toBe(0);
   });
 
-  it('линии нет на диске — отказ «нет файла»', () => {
+  it('no baseline on disk: a "no file" refusal', () => {
     const result = GateHarness.run([], repo);
-    expect(result.stderr).toContain(`нет файла ${join(repo, BASELINE)}`);
+    expect(result.stderr).toContain(`no file ${join(repo, BASELINE)}`);
     expect(result.status).toBe(2);
   });
 });
 
 /**
- * Значение не встречается в выводе НИ В КАКОМ формате — ни сырое, ни base64,
- * ни декодированный пароль из base64, ни hex.
+ * The value does not occur in the output in ANY format: neither raw, nor base64,
+ * nor the decoded password from base64, nor hex.
  */
-describe('машинные форматы и маскирование', () => {
+describe('machine formats and masking', () => {
   let repo = '';
   const B64_PAIR = Buffer.from(`ci:${OTHER}`).toString('base64');
 
@@ -337,7 +337,7 @@ describe('машинные форматы и маскирование', () => {
     );
     GateHarness.write(repo, 'deploy/config.json', `{"auths":{"cr.example.com":{"auth":"${B64_PAIR}"}}}\n`);
     GateHarness.git(repo, 'add', '-A');
-    GateHarness.git(repo, 'commit', '-qm', 'база');
+    GateHarness.git(repo, 'commit', '-qm', 'base');
   });
 
   afterAll(() => {
@@ -354,7 +354,7 @@ describe('машинные форматы и маскирование', () => {
     ].filter((shape) => text.includes(shape));
 
   it.each(['text', 'json', 'sarif', 'gitlab'])(
-    '%s: значение не встречается ни в stdout, ни в stderr',
+    '%s: the value occurs neither in stdout nor in stderr',
     (format) => {
       const result = GateHarness.run(['--format', format], repo);
       expect(result.status).toBe(1);
@@ -362,15 +362,15 @@ describe('машинные форматы и маскирование', () => {
     },
   );
 
-  it.each(['json', 'sarif', 'gitlab'])('%s в файл: значения нет и в файле', (format) => {
+  it.each(['json', 'sarif', 'gitlab'])('%s into a file: no value in the file either', (format) => {
     const result = GateHarness.run(['--format', format, '--output', `report.${format}.json`], repo);
     const text = readFileSync(join(repo, `report.${format}.json`), 'utf8');
     expect(result.status).toBe(1);
     expect(leaks(text)).toEqual([]);
-    expect(result.stderr).toContain('ОТКАЗ: в закоммиченных файлах литеральные секреты.');
+    expect(result.stderr).toContain('REFUSED: literal secrets in committed files.');
   });
 
-  it('SARIF: результат на каждую находку, правило, строка, отпечаток', () => {
+  it('SARIF: a result for every finding, the rule, the line, the fingerprint', () => {
     const sarif = JSON.parse(GateHarness.run(['--format', 'sarif'], repo).stdout);
     expect(sarif.version).toBe('2.1.0');
     const results = sarif.runs[0].results as Array<{
@@ -399,7 +399,7 @@ describe('машинные форматы и маскирование', () => {
     expect(ruleIds.sort()).toEqual(['base64-credentials', 'command-flag', 'key-literal', 'url-password']);
   });
 
-  it('GitLab: уязвимость на каждую находку, тип отчёта, коммит HEAD', () => {
+  it('GitLab: a vulnerability for every finding, the report type, the HEAD commit', () => {
     const head = GateHarness.git(repo, 'rev-parse', 'HEAD').stdout.trim();
     const report = JSON.parse(GateHarness.run(['--format', 'gitlab'], repo).stdout);
     expect(report.scan.type).toBe('secret_detection');
@@ -419,7 +419,7 @@ describe('машинные форматы и маскирование', () => {
   });
 });
 
-describe('кодировки файла', () => {
+describe('file encodings', () => {
   let root = '';
 
   beforeAll(() => {
@@ -437,13 +437,17 @@ describe('кодировки файла', () => {
       'be-bom.env',
       Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from(text, 'utf16le').swap16()]),
     );
-    // Кириллица в UTF-16 почти без нулевых байт: узнаётся только по BOM.
+    // Cyrillic in UTF-16 has almost no zero bytes: it is recognized only by the BOM. Data, not prose:
+    // the Cyrillic word below (U+043A U+043E U+043C U+043C U+0435 U+043D U+0442 U+0430 U+0440 U+0438 U+0439, "comment").
     GateHarness.write(
       root,
       'ru-le-bom.env',
       Buffer.concat([
         Buffer.from([0xff, 0xfe]),
-        Buffer.from(`# ${'комментарий'.repeat(40)}\n${text}`, 'utf16le'),
+        Buffer.from(
+          `# ${'\u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u0439'.repeat(40)}\n${text}`,
+          'utf16le',
+        ),
       ]),
     );
     GateHarness.write(
@@ -451,7 +455,7 @@ describe('кодировки файла', () => {
       'utf8-bom.env',
       Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(text)]),
     );
-    // Двоичный файл с нулями вразнобой — не текст.
+    // A binary file with zeros scattered around is not text.
     GateHarness.write(root, 'blob.env', Buffer.concat([Buffer.from([0, 0, 7, 0, 1]), Buffer.from(text)]));
   });
 
@@ -459,7 +463,7 @@ describe('кодировки файла', () => {
     GateHarness.remove(root);
   });
 
-  it('UTF-16 с BOM и без, UTF-8 с BOM — текст; двоичный — нет', () => {
+  it('UTF-16 with and without a BOM, UTF-8 with a BOM are text; binary is not', () => {
     const files = ['le-bom.env', 'le.env', 'be-bom.env', 'utf8-bom.env', 'ru-le-bom.env', 'blob.env'];
     const result = GateHarness.run(
       files.map((file) => join(root, file)),

@@ -5,19 +5,19 @@ import { scanText } from './scan-text';
 import { BUILT_IN_PLACEHOLDERS } from './secret-rules';
 
 /**
- * Ложные находки 0.5.1 на строках настоящего кода (`fixtures/code-forms/`):
- * синтетические строки ТОЙ ЖЕ ФОРМЫ, что встретились в реальной эксплуатации,
- * вместе с окружением, которое влияет на разбор (блок комментария, блок кода
- * в JSDoc, кавычки). В 0.5.1 эти формы чинились на упрощённых подобиях — и
- * строки полной формы сканер находил по-прежнему.
+ * The 0.5.1 false findings on lines of real code (`fixtures/code-forms/`):
+ * synthetic lines of THE SAME SHAPE that occurred in real operation,
+ * together with the surroundings that affect parsing (a comment block, a code block
+ * in JSDoc, quotes). In 0.5.1 these forms were fixed on simplified likenesses, and
+ * the scanner still found the full-shape lines.
  *
- * У каждой формы — пары «та же позиция с настоящим секретом — находка»:
- * ослабление правила не должно открыть дыру. Подмена в паре проверяется
- * (текст обязан измениться), иначе пара проверяла бы исходную строку.
+ * Every form has pairs "the same position with a real secret is a finding":
+ * loosening a rule must not open a hole. The substitution in a pair is checked
+ * (the text must change), otherwise the pair would check the original line.
  */
 const j = (...parts: string[]): string => parts.join('');
 const R = j('Zq8vR2mT7x', 'Lp4Kd9Wn3B');
-/** Заглавные буквы без слова секрета — случайное значение той же формы, что имя переменной. */
+/** Capital letters without a secret word: a random value of the same shape as a variable name. */
 const UPPER = j('QXKZML', 'PTRWVB');
 const HEX64 = j('24e45e7f5fe0b41140284afaf0c792a2', 'ad28b6ae095f5bc4f6d29c8b70ceed39');
 const PLACEHOLDERS: ReadonlySet<string> = new Set(BUILT_IN_PLACEHOLDERS);
@@ -29,46 +29,54 @@ const flagged = (shown: string, text: string): string[] =>
 const lineOf = (text: string, needle: string): number =>
   text.split('\n').findIndex((line) => line.includes(needle)) + 1;
 
-/** [имя, фикстура, путь в отчёте (класс файла — по расширению)]. */
+/** [name, fixture, the path in the report (the file class follows the extension)]. */
 const QUIET: Array<[name: string, fixture: string, shown: string]> = [
-  ['адрес с паролем-многоточием в комментарии', 'url-userinfo-comment.ts', 'src/url/display.ts'],
-  ['константа с SECRET, значение — слова через дефис', 'migration-key.constant.ts', 'src/a/key.constant.ts'],
-  ['соединение SQL с колонкой в кавычках', 'grouped-query.repository.ts', 'src/a/query.repository.ts'],
-  ['64 hex в блоке кода после @example JSDoc', 'client-factory.ts', 'src/a/client.factory.ts'],
-  ['ключ — имя переменной окружения', 'payload-env.constant.ts', 'src/a/payload-env.constant.ts'],
+  ['a URL with an ellipsis password in a comment', 'url-userinfo-comment.ts', 'src/url/display.ts'],
   [
-    'ключи подключения парами «имя — имя»',
+    'a constant with SECRET, the value is words joined by hyphens',
+    'migration-key.constant.ts',
+    'src/a/key.constant.ts',
+  ],
+  ['an SQL join with a quoted column', 'grouped-query.repository.ts', 'src/a/query.repository.ts'],
+  ['64 hex in a code block after a JSDoc @example', 'client-factory.ts', 'src/a/client.factory.ts'],
+  ['the key is an environment variable name', 'payload-env.constant.ts', 'src/a/payload-env.constant.ts'],
+  [
+    'connection keys in "name: name" pairs',
     'database-key-pairs.constant.ts',
     'src/a/database-key.constant.ts',
   ],
-  ['имя переменной окружения одним словом', 'env-name-single-word.constant.ts', 'src/a/pg-env.constant.ts'],
   [
-    'спека: ключ переноса, значение — слова через дефис',
+    'an environment variable name as one word',
+    'env-name-single-word.constant.ts',
+    'src/a/pg-env.constant.ts',
+  ],
+  [
+    'spec: a migration key, the value is words joined by hyphens',
     'backfill.real-pg.spec.ts',
     'src/a/b.real-pg.spec.ts',
   ],
 ];
 
-/** [имя, фикстура, путь, что заменить, на что, маркер строки находки, ключ находки]. */
+/** [name, fixture, path, what to replace, with what, the finding line marker, the finding key]. */
 const FOUND: Array<[name: string, fixture: string, shown: string, from: string, to: string, key: string]> = [
   [
-    'настоящий пароль в том же комментарии',
+    'a real password in the same comment',
     'url-userinfo-comment.ts',
     'src/url/display.ts',
     'user:xn--...@',
     `user:${R}@`,
-    'адрес',
+    'url',
   ],
   [
-    'пароль-многоточие в КОДЕ',
+    'an ellipsis password in CODE',
     'url-userinfo-comment.ts',
     'src/url/display.ts',
-    '    // "https://user:xn--...@xn--...", в схеме и т.п.), замена попадёт не туда и',
+    '    // "https://user:xn--...@xn--...", in the scheme and so on), the replacement lands in the wrong place and',
     '    const sample = "https://user:xn--...@xn--...";',
-    'адрес',
+    'url',
   ],
   [
-    'случайный хвост вместо слов',
+    'a random tail instead of words',
     'migration-key.constant.ts',
     'src/a/key.constant.ts',
     "'bookmarks-to-saved-secrets'",
@@ -76,7 +84,7 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'TEAM_SECRET_BOOKMARKS_MIGRATION_KEY',
   ],
   [
-    'парольная фраза словами без слова секрета',
+    'a passphrase of words without a secret word',
     'migration-key.constant.ts',
     'src/a/key.constant.ts',
     "'bookmarks-to-saved-secrets'",
@@ -84,7 +92,7 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'TEAM_SECRET_BOOKMARKS_MIGRATION_KEY',
   ],
   [
-    'литерал вместо колонки',
+    'a literal instead of a column',
     'grouped-query.repository.ts',
     'src/a/query.repository.ts',
     'secret_state.secret_id = "vault_entries"."secret_digest"',
@@ -92,7 +100,7 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'secret_state.secret_id',
   ],
   [
-    'литерал перед колонкой в кавычках',
+    'a literal before a quoted column',
     'grouped-query.repository.ts',
     'src/a/query.repository.ts',
     'secret_state.secret_id = "vault_entries"."secret_digest"',
@@ -100,7 +108,7 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'secret_state.secret_id',
   ],
   [
-    'литерал словом с вызовом метода, а не колонкой',
+    'a literal as a word with a method call, not a column',
     'grouped-query.repository.ts',
     'src/a/query.repository.ts',
     'secret_state.secret_id = "vault_entries"."secret_digest"',
@@ -108,7 +116,7 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'secret_state.secret_id',
   ],
   [
-    '65 hex в том же блоке @example',
+    '65 hex in the same @example block',
     'client-factory.ts',
     'src/a/client.factory.ts',
     `secretId: '${HEX64}'`,
@@ -116,7 +124,7 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'secretId',
   ],
   [
-    'случайное значение в том же блоке @example',
+    'a random value in the same @example block',
     'client-factory.ts',
     'src/a/client.factory.ts',
     `secretId: '${HEX64}'`,
@@ -124,15 +132,15 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'secretId',
   ],
   [
-    'хэш в том же JSDoc ДО @example',
+    'a hash in the same JSDoc BEFORE @example',
     'client-factory.ts',
     'src/a/client.factory.ts',
-    '   * фильтры листинга.',
+    '   * listing filters.',
     `   * secretId: '${HEX64}'`,
     'secretId',
   ],
   [
-    'хэш в следующем JSDoc без @example',
+    'a hash in the next JSDoc without @example',
     'client-factory.ts',
     'src/a/client.factory.ts',
     '  ): Promise<IListHostsBySecretOutput | ClientError>;',
@@ -140,7 +148,7 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'secretId',
   ],
   [
-    'хэш в комментарии сразу за концом JSDoc с @example',
+    'a hash in a comment right after the end of a JSDoc with @example',
     'client-factory.ts',
     'src/a/client.factory.ts',
     '   */\n  public abstract listHostsBySecret(',
@@ -148,7 +156,7 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'secretId',
   ],
   [
-    'хэш под следующим тегом после @example',
+    'a hash under the next tag after @example',
     'client-factory.ts',
     'src/a/client.factory.ts',
     '   */\n  public abstract listHostsBySecret(',
@@ -156,16 +164,16 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'secretId',
   ],
   [
-    'хэш в `//` после `// @example`: тег действует только на свою строку',
+    'a hash in `//` after `// @example`: the tag acts only on its own line',
     'url-userinfo-comment.ts',
     'src/url/display.ts',
     [
-      '    // Если перевод ничего не изменил — возвращаем исходную строку без лишних аллокаций',
+      '    // If the conversion changed nothing, return the original string without extra allocations',
       '    if (unicodeHost === asciiHost) {',
       '      return url;',
       '    }',
       '',
-      '    // Собираем адрес из частей, подменяя ТОЛЬКО хост.',
+      '    // Assemble the URL from parts, replacing ONLY the host.',
     ].join('\n'),
     [
       '    // @example toDisplayUrl(url)',
@@ -178,8 +186,8 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'secretId',
   ],
   [
-    // Строка без `*` внутри JSDoc для сканера — не комментарий: раздел закрывается (не смог определить — находка).
-    'хэш после строки без `*` в разделе @example',
+    // A line without `*` inside JSDoc is not a comment for the scanner: the section closes (could not determine means a finding).
+    'a hash after a line without `*` in the @example section',
     'client-factory.ts',
     'src/a/client.factory.ts',
     `   *   size: 20,\n   *   secretId: '${HEX64}',`,
@@ -187,7 +195,7 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'secretId',
   ],
   [
-    'литерал вместо имени переменной',
+    'a literal instead of a variable name',
     'payload-env.constant.ts',
     'src/a/payload-env.constant.ts',
     "    REDIS_PASSWORD: 'REDIS_PASSWORD',",
@@ -195,7 +203,7 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'REDIS_PASSWORD',
   ],
   [
-    'литерал вместо имени ключа пароля',
+    'a literal instead of a password key name',
     'database-key-pairs.constant.ts',
     'src/a/database-key.constant.ts',
     "  PASSWORD: 'PASSWORD',",
@@ -203,7 +211,7 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'PASSWORD',
   ],
   [
-    'заглавные буквы без слова секрета',
+    'capital letters without a secret word',
     'env-name-single-word.constant.ts',
     'src/a/pg-env.constant.ts',
     "  PGPASSWORD: 'PGPASSWORD',",
@@ -211,7 +219,7 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'PGPASSWORD',
   ],
   [
-    'слово секрета не последним',
+    'the secret word is not the last one',
     'env-name-single-word.constant.ts',
     'src/a/pg-env.constant.ts',
     "  password: 'PGPASSWORD',",
@@ -219,7 +227,7 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
     'password',
   ],
   [
-    'случайный хвост в спеке',
+    'a random tail in a spec',
     'backfill.real-pg.spec.ts',
     'src/a/b.real-pg.spec.ts',
     "'bookmarks-to-saved-secrets'",
@@ -228,19 +236,19 @@ const FOUND: Array<[name: string, fixture: string, shown: string, from: string, 
   ],
 ];
 
-describe('строки настоящего кода', () => {
-  it('выборка не выродилась: каждая фикстура прочитана и непуста', () => {
+describe('real code lines', () => {
+  it('the sample did not degenerate: every fixture is read and not empty', () => {
     expect(QUIET.length).toBe(8);
     for (const [, fixture] of QUIET) {
       expect(read(fixture).split('\n').length).toBeGreaterThan(1);
     }
   });
 
-  it.each(QUIET)('%s: молчит', (_name, fixture, shown) => {
+  it.each(QUIET)('%s: silent', (_name, fixture, shown) => {
     expect(flagged(shown, read(fixture))).toEqual([]);
   });
 
-  it.each(FOUND)('%s: находка', (_name, fixture, shown, from, to, key) => {
+  it.each(FOUND)('%s: a finding', (_name, fixture, shown, from, to, key) => {
     const text = read(fixture);
     expect(text.split(from).length).toBe(2);
     const changed = text.replace(from, to);

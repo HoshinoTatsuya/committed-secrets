@@ -1,7 +1,7 @@
 import type { Finding } from './finding.type';
 import { TextScanner } from './text-scanner';
 
-/** Находки файла по тексту; `shown` — путь в отчёте (по нему же выбирается класс файла). */
+/** The findings of a file by its text; `shown` is the path in the report (the file class is chosen by it too). */
 export function scanText(shown: string, text: string, placeholders: ReadonlySet<string>): Finding[] {
   return new TextScanner(shown, placeholders).scan(text);
 }

@@ -7,21 +7,21 @@ import type { IndexEntry } from './index-entry.type';
 import type { RepositoryFile } from './repository-files';
 
 /**
- * Файлы выборки — у git: `.env` хоста не в git, и секреты в нём законны.
- * Содержимое читается по одному файлу (рабочее дерево) или потоком блобов
- * (индекс, история): в памяти — один файл, а не репозиторий.
+ * The sample files come from git: the host `.env` is not in git, and secrets in it are legitimate.
+ * The content is read one file at a time (the working tree) or as a stream of blobs
+ * (the index, history): in memory there is one file, not the repository.
  */
 export class RepositorySource {
-  /** Записи без текстового содержимого: символическая ссылка, подмодуль. */
+  /** Entries without text content: a symbolic link, a submodule. */
   private static readonly NON_CONTENT_MODES: ReadonlySet<string> = new Set(['120000', '160000']);
 
-  /** Пустой блоб/дерево в выводе `--raw`: файла с этой стороны нет. */
+  /** An empty blob/tree in `--raw` output: there is no file on this side. */
   private static readonly NO_OBJECT = /^0+$/u;
 
   /**
-   * Файлы git с содержимым рабочего дерева. `git ls-files` показывает удалённый и
-   * ещё не закоммиченный файл: «не смог прочитать» — отдельный ответ, а не повод
-   * падать. Символическая ссылка — не содержимое.
+   * git files with working tree content. `git ls-files` shows a deleted and
+   * not yet committed file: "could not read" is a separate answer, not a reason
+   * to crash. A symbolic link is not content.
    */
   public static async *tracked(root: string): AsyncGenerator<RepositoryFile> {
     for await (const path of Git.records(root, ['ls-files', '-z'])) {
@@ -41,7 +41,7 @@ export class RepositorySource {
     }
   }
 
-  /** Записи индекса с содержимым (без ссылок и подмодулей). */
+  /** Index entries with content (without links and submodules). */
   public static async indexEntries(root: string): Promise<IndexEntry[]> {
     const entries: IndexEntry[] = [];
     for await (const record of Git.records(root, ['ls-files', '-s', '-z'])) {
@@ -57,7 +57,7 @@ export class RepositorySource {
     return entries;
   }
 
-  /** HEAD или `null`, если коммитов ещё нет. */
+  /** HEAD or `null` if there are no commits yet. */
   public static head(root: string): string | null {
     const result = Git.run(root, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], {
       allowFailure: true,
@@ -65,16 +65,16 @@ export class RepositorySource {
     return result.status === 0 ? result.stdout.toString('utf8').trim() : null;
   }
 
-  /** Пути индекса, изменённые относительно HEAD (добавленные, изменённые, сменившие тип). */
+  /** Index paths changed relative to HEAD (added, modified, type-changed). */
   public static async changedPaths(root: string, head: string): Promise<Set<string>> {
     const paths = new Set<string>();
     for await (const path of Git.records(root, [
       'diff',
       '--cached',
       '--name-only',
-      // Пути — относительно каталога запуска и только под ним, как у ls-files:
-      // без этого из подкаталога монорепозитория пути шли от корня репозитория и
-      // ни один не совпадал с путями индекса — изменённое молча не сканировалось.
+      // Paths are relative to the launch directory and only under it, as in ls-files:
+      // without this, from a monorepo subdirectory the paths went from the repository root and
+      // none matched the index paths: the changes were silently not scanned.
       '--relative',
       '-z',
       '--no-renames',
@@ -88,7 +88,7 @@ export class RepositorySource {
     return paths;
   }
 
-  /** Содержимое записей потоком, в порядке записей. */
+  /** Record contents streamed, in record order. */
   public static async *blobsOf(
     root: string,
     entries: readonly (IndexEntry & { readonly commit?: string })[],
@@ -101,7 +101,7 @@ export class RepositorySource {
       const entry = entries[index] as IndexEntry & { readonly commit?: string };
       index += 1;
       if (data === null) {
-        throw new GateBrokenError(`git cat-file: нет блоба ${entry.sha} (${entry.path})`);
+        throw new GateBrokenError(`git cat-file: no blob ${entry.sha} (${entry.path})`);
       }
       yield entry.commit === undefined
         ? { path: entry.path, data }
@@ -110,10 +110,10 @@ export class RepositorySource {
   }
 
   /**
-   * Блобы истории: каждый (путь, блоб) — один раз, с коммитом, где он
-   * появился. `since` — коммит, после которого смотреть (`since..HEAD`);
-   * `null` — все ссылки. Слияния — против первого родителя: правка,
-   * сделанная при разрешении конфликта, тоже видна.
+   * History blobs: every (path, blob) once, with the commit where it
+   * appeared. `since` is the commit after which to look (`since..HEAD`);
+   * `null` means all refs. Merges are against the first parent: an edit
+   * made while resolving a conflict is visible too.
    */
   public static async history(
     root: string,
@@ -124,7 +124,7 @@ export class RepositorySource {
         allowFailure: true,
       });
       if (verified.status !== 0) {
-        throw new GateBrokenError(`--since ${since}: такого коммита нет`);
+        throw new GateBrokenError(`--since ${since}: no such commit`);
       }
     }
     const range = since === null ? ['--all'] : [`${since}..HEAD`];
@@ -137,7 +137,7 @@ export class RepositorySource {
       'log',
       ...range,
       '--raw',
-      // История каталога запуска, пути от него (как у ls-files и перечня фикстур), а не всего монорепозитория.
+      // The history of the launch directory, paths from it (as in ls-files and the fixture list), not of the whole monorepo.
       '--relative',
       '-z',
       '--no-renames',
@@ -164,7 +164,7 @@ export class RepositorySource {
             ? null
             : { mode, sha };
         if (pending === null) {
-          // Путь этой записи пропускается: следующая запись — путь.
+          // The path of this record is skipped: the next record is the path.
           pending = { mode: 'skip', sha: '' };
         }
       }

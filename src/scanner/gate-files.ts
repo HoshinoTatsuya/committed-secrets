@@ -10,9 +10,9 @@ import type { RepositoryFile } from './repository-files';
 import { RepositorySource } from './repository-source';
 
 /**
- * Что сканирует прогон. `population` — пути, по которым судится порог
- * выборки, когда содержимое читается не всё (хук по изменённому): записи
- * индекса, а не прочитанные файлы. `commits` — число коммитов скана истории.
+ * What a run scans. `population` are the paths by which the sample threshold
+ * is judged when not all content is read (the hook on changes): index
+ * entries, not the files read. `commits` is the number of commits of a history scan.
  */
 export class GateFiles {
   public static async select(
@@ -32,10 +32,10 @@ export class GateFiles {
       const explicit = options.paths.map((path) => resolve(path));
       const missing = explicit.filter((path) => !existsSync(path) || !statSync(path).isFile());
       if (missing.length > 0) {
-        throw new GateBrokenError(`нет файлов: ${missing.join(', ')}`);
+        throw new GateBrokenError(`no files: ${missing.join(', ')}`);
       }
       return {
-        // По одному файлу: в памяти — один файл, а не список целиком.
+        // One file at a time: in memory there is one file, not the whole list.
         files: (function* () {
           for (const path of explicit) {
             yield { path, data: readFileSync(path) };
@@ -70,10 +70,10 @@ export class GateFiles {
         head,
       };
     }
-    // Хук по изменённому: неизменённое уже прошло гейт при своём коммите. Правка
-    // самого гейта (конфигурация, перечень, базовая линия) меняет мерило — тогда
-    // весь индекс. Файлы перечня фикстур читаются всегда: иначе устаревшая
-    // запись была бы неотличима от непрочитанной.
+    // The hook on changes: what did not change already passed the gate at its own commit. An edit
+    // of the gate itself (the configuration, the list, the baseline) changes the measure; then
+    // the whole index. The fixture list files are always read: otherwise a stale
+    // entry would be indistinguishable from an unread one.
     const changed = await RepositorySource.changedPaths(root, head);
     const gateFiles = [CONFIG_NAME, config.fixturesPath, config.baselinePath].filter(
       (path): path is string => path !== null,

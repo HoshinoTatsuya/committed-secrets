@@ -1,9 +1,9 @@
 /**
- * Выражение значения ключа до его границы: первой запятой, `;` или закрывающей
- * скобки ВНЕ вложенных скобок и строк. `apiKey: process.env.API_KEY, region:
- * env.REGION ?? 'x'` — значение `apiKey` кончается на запятой: литерал соседнего
- * свойства ему не принадлежит. Запятая внутри вызова (`get('KEY', 'x')`) — не
- * граница.
+ * The expression of a key value up to its boundary: the first comma, `;` or closing
+ * bracket OUTSIDE nested brackets and strings. `apiKey: process.env.API_KEY, region:
+ * env.REGION ?? 'x'`: the `apiKey` value ends at the comma: the literal of the neighbouring
+ * property does not belong to it. A comma inside a call (`get('KEY', 'x')`) is not a
+ * boundary.
  */
 export function expressionExtent(text: string): string {
   let depth = 0;

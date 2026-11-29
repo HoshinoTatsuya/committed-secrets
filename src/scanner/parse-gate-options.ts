@@ -2,9 +2,9 @@ import { GateBrokenError } from './gate-broken.error';
 import type { GateOptions } from './gate-options.type';
 
 /**
- * Аргументы гейта. Неизвестный флаг — отказ «не смог проверить»: прежде он
- * читался как путь, и опечатка (`--stagged`) давала «нет файлов» вместо
- * объяснения. Несовместимые режимы — тоже отказ, а не молчаливый выбор одного.
+ * Gate arguments. An unknown flag is a "could not check" refusal: previously it
+ * was read as a path, and a typo (`--stagged`) gave "no files" instead of
+ * an explanation. Incompatible modes are a refusal too, not a silent choice of one.
  */
 export function parseGateOptions(argv: readonly string[]): GateOptions {
   const paths: string[] = [];
@@ -23,14 +23,14 @@ export function parseGateOptions(argv: readonly string[]): GateOptions {
         index += 1;
       }
       if (value === undefined || value === '' || value.startsWith('-')) {
-        throw new GateBrokenError(`${name}: нет значения`);
+        throw new GateBrokenError(`${name}: no value`);
       }
       values[name] = value;
     } else if (['--staged', '--full', '--history', '--write-baseline'].includes(arg)) {
       flags.add(arg);
     } else if (arg.startsWith('-')) {
       throw new GateBrokenError(
-        `неизвестный аргумент ${arg}; есть: --staged [--full], --history, --since <коммит>, --format text|json|sarif|gitlab, --output <файл>, --write-baseline`,
+        `unknown argument ${arg}; available: --staged [--full], --history, --since <commit>, --format text|json|sarif|gitlab, --output <file>, --write-baseline`,
       );
     } else {
       paths.push(arg);
@@ -39,26 +39,26 @@ export function parseGateOptions(argv: readonly string[]): GateOptions {
   const staged = flags.has('--staged');
   const history = flags.has('--history') || values['--since'] !== undefined;
   if (staged && paths.length > 0) {
-    throw new GateBrokenError('--staged проверяет индекс; пути вместе с ним не задаются');
+    throw new GateBrokenError('--staged checks the index; paths are not given together with it');
   }
   if (history && (staged || paths.length > 0)) {
     throw new GateBrokenError(
-      '--history/--since проверяют историю; --staged и пути вместе с ними не задаются',
+      '--history/--since check the history; --staged and paths are not given together with them',
     );
   }
   if (flags.has('--full') && !staged) {
     throw new GateBrokenError(
-      '--full уточняет --staged (весь индекс, а не изменённое); без --staged он не задаётся',
+      '--full refines --staged (the whole index, not what changed); it is not given without --staged',
     );
   }
   if (flags.has('--write-baseline') && (staged || paths.length > 0 || history)) {
     throw new GateBrokenError(
-      '--write-baseline пишет базовую линию по файлам рабочего дерева; с --staged, --history/--since и путями он не задаётся',
+      '--write-baseline writes the baseline from the working tree files; it is not given with --staged, --history/--since or paths',
     );
   }
   const format = values['--format'] ?? 'text';
   if (format !== 'text' && format !== 'json' && format !== 'sarif' && format !== 'gitlab') {
-    throw new GateBrokenError(`--format ${format}: есть text, json, sarif, gitlab`);
+    throw new GateBrokenError(`--format ${format}: available: text, json, sarif, gitlab`);
   }
   return {
     mode: staged ? 'staged' : history ? 'history' : paths.length > 0 ? 'paths' : 'tree',

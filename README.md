@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/@hoshinotatsuya/committed-secrets.svg)](https://www.npmjs.com/package/@hoshinotatsuya/committed-secrets)
 [![CI](https://github.com/HoshinoTatsuya/committed-secrets/actions/workflows/ci.yml/badge.svg)](https://github.com/HoshinoTatsuya/committed-secrets/actions/workflows/ci.yml)
 
-[Русская версия](README.ru.md) · [Changelog](CHANGELOG.md)
+[Russian version](README.ru.md) · [Changelog](CHANGELOG.md)
 
 A gate that keeps **literal secrets out of committed files**. A value that reached git is in every clone
 and every CI checkout, and editing the file does not clean the history — the secret is compromised from
@@ -137,7 +137,7 @@ gate when they were committed, and CI does the full scan. A change to the gate's
 list, baseline) in the index switches to a full index scan. Run from a monorepo subdirectory, `--staged`
 and `--history` cover that directory with paths relative to it, like `git ls-files`.
 
-Text messages are in Russian; exit codes, the JSON/SARIF/GitLab structure and finding keys are stable.
+Text messages are in English; exit codes, the JSON/SARIF/GitLab structure and finding keys are stable.
 
 ## Fixture list
 
@@ -145,7 +145,7 @@ Text messages are in Russian; exit codes, the JSON/SARIF/GitLab structure and fi
 An entry exempts `count` findings of EACH key in the file (default one): a second secret under the same key
 is a finding again. A delivery file (`deliveryPattern`) and service code outside `testCodePatterns` are
 never exempted; an entry that matches fewer findings than it exempts is a refusal (remove stale entries).
-Finding keys: the key name, `адрес` (a password in a URL), `PEM`, `PGP`, `токен <kind>`, a command flag
+Finding keys: the key name, `url` (a password in a URL), `PEM`, `PGP`, `token <kind>`, a command flag
 (`redis-cli -a`, `--requirepass`).
 
 ## Baseline

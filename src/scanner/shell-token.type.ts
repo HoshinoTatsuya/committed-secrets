@@ -1,4 +1,4 @@
-/** Слово команды: текст без кавычек; `literal` — без подстановок оболочки (`$`, обратные кавычки). */
+/** A command word: text without quotes; `literal` means without shell substitutions (`$`, backticks). */
 export interface ShellToken {
   readonly text: string;
   readonly literal: boolean;

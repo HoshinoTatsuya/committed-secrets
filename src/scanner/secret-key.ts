@@ -1,6 +1,6 @@
 import { METADATA_LAST_WORDS, SECRET_PAIRS, SECRET_WORDS } from './secret-rules';
 
-/** Слова имени ключа: разбиение по `_ . -` и границам camelCase. */
+/** The words of a key name: split by `_ . -` and camelCase boundaries. */
 export function wordsOf(key: string): string[] {
   const spaced = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
   return spaced
@@ -10,9 +10,9 @@ export function wordsOf(key: string): string[] {
 }
 
 /**
- * Слова называют секрет: слово словаря, пара слов (`api key`) или имя,
- * склеенное без разделителя (`PGPASSWORD`, `accesstoken`, `clientsecret`).
- * `pwd`/`pw` одни — не секрет: `PWD` оболочки — текущий каталог.
+ * The words name a secret: a dictionary word, a pair of words (`api key`) or a name
+ * glued without a separator (`PGPASSWORD`, `accesstoken`, `clientsecret`).
+ * `pwd`/`pw` alone are not a secret: the shell `PWD` is the current directory.
  */
 export function namesSecret(words: readonly string[]): boolean {
   return (
@@ -27,9 +27,9 @@ export function namesSecret(words: readonly string[]): boolean {
 }
 
 /**
- * Имя ключа называет секрет. `auth` — только последним словом имени
- * переменной окружения (`REDISCLI_AUTH`, `BASIC_AUTH`): в коде слово давало
- * шум (`IClientAuth: 'interface'`). `_auth` `.npmrc` — base64 логина и пароля.
+ * The key name names a secret. `auth` only as the last word of an environment variable
+ * name (`REDISCLI_AUTH`, `BASIC_AUTH`): in code the word gave
+ * noise (`IClientAuth: 'interface'`). `_auth` in `.npmrc` is base64 of a login and a password.
  */
 export function isSecretKey(key: string): boolean {
   if (key === '_auth') {

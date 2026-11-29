@@ -1,17 +1,17 @@
-/** Находка в тексте файла — без значения в отчёте. */
+/** A finding in a file text, without the value in the report. */
 export interface Finding {
-  /** Ключ перечня фикстур и базовой линии: имя ключа, флаг команды, `PEM`, `токен <вид>`. */
+  /** The key of the fixture list and the baseline: the key name, a command flag, `PEM`, `token <kind>`. */
   readonly key: string;
-  /** Правило (`RULE_CATALOG`): идентификатор для SARIF и GitLab. */
+  /** The rule (`RULE_CATALOG`): the identifier for SARIF and GitLab. */
   readonly rule: string;
   readonly line: number;
-  /** Описание без значения: `POSTGRES_PASSWORD — литерал длиной 13`. */
+  /** A description without the value: `POSTGRES_PASSWORD: a literal of length 13`. */
   readonly description: string;
-  /** Строка отчёта: `  путь:строка  описание`. */
+  /** The report line: `  path:line  description`. */
   readonly report: string;
   /**
-   * Значение — ТОЛЬКО для отпечатка. Функция, а не поле: `JSON.stringify`
-   * находки его не выведет, а форматы отчёта строятся явным перечнем полей.
+   * The value, ONLY for the fingerprint. A function, not a field: `JSON.stringify`
+   * of a finding will not output it, and the report formats are built from an explicit list of fields.
    */
   readonly secret: () => string;
 }

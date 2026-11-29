@@ -2,16 +2,16 @@ import { KNOWN_TOKEN_SHAPES } from './known-token-shapes.constant';
 import { scanText } from './scan-text';
 
 /**
- * Токены с известным префиксом — по ФОРМЕ, под ключом, который секрет не
- * называет. У каждой формы своя пара: полная длина — находка с видом токена,
- * хвост на символ короче нижней границы — тишина (иначе квантификатор `{20,}`
- * можно снять, и никто не заметит).
+ * Tokens with a known prefix, by SHAPE, under a key that does not name a
+ * secret. Every shape has its own pair: the full length is a finding with the token kind,
+ * a tail one character shorter than the lower bound is silence (otherwise the `{20,}` quantifier
+ * could be removed, and nobody would notice).
  */
 const join = (...parts: string[]): string => parts.join('');
 const tail = (length: number): string =>
   'aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5cD7eF9gH1iJ3kL5mN7'.repeat(3).slice(0, length);
 
-/** [вид, токен минимальной длины, тот же токен на символ короче]. */
+/** [kind, a token of the minimum length, the same token one character shorter]. */
 const SHAPES: Array<[kind: string, token: string, short: string]> = [
   ['GitHub', join('ghp', '_', tail(36)), join('ghp', '_', tail(35))],
   ['GitHub', join('github', '_pat_', tail(22)), join('github', '_pat_', tail(21))],
@@ -20,7 +20,7 @@ const SHAPES: Array<[kind: string, token: string, short: string]> = [
   ['AWS', join('AKIA', '2OGYBAH6QKZXT7NA'), join('AKIA', '2OGYBAH6QKZXT7N')],
   ['Google', join('AIza', tail(35)), join('AIza', tail(34))],
   ['npm', join('npm', '_', tail(36)), join('npm', '_', tail(35))],
-  // С 0.5.0 нижняя граница Stripe — 16: короткий хвост корпуса аудита пропускался.
+  // Since 0.5.0 the Stripe lower bound is 16: a short tail of the audit corpus was missed.
   ['Stripe', join('sk', '_live_', tail(16)), join('sk', '_live_', tail(15))],
   ['GitLab', join('glrt', '-', tail(20)), join('glrt', '-', tail(19))],
   ['GitLab', join('gldt', '-', tail(20)), join('gldt', '-', tail(19))],
@@ -48,25 +48,25 @@ const SHAPES: Array<[kind: string, token: string, short: string]> = [
 
 const findingsOf = (line: string) => scanText('src/client.ts', `${line}\n`, new Set());
 
-describe('токены по форме', () => {
-  it('выборка не выродилась: у каждого вида из словаря есть пара', () => {
+describe('tokens by shape', () => {
+  it('the sample did not degenerate: every kind from the dictionary has a pair', () => {
     const kinds = new Set(SHAPES.map(([kind]) => kind));
     for (const { kind } of KNOWN_TOKEN_SHAPES) {
       expect([kind, kinds.has(kind)]).toEqual([kind, true]);
     }
   });
 
-  it.each(SHAPES)('%s: полная длина — находка с видом токена', (kind, token) => {
+  it.each(SHAPES)('%s: the full length is a finding with the token kind', (kind, token) => {
     const findings = findingsOf(`const value = '${token}';`);
-    expect(findings.map(({ key }) => key)).toEqual([`токен ${kind}`]);
-    expect(findings[0]?.report).toContain(`токен ${kind} — литерал длиной ${token.length}`);
+    expect(findings.map(({ key }) => key)).toEqual([`token ${kind}`]);
+    expect(findings[0]?.report).toContain(`token ${kind}: a literal of length ${token.length}`);
   });
 
-  it.each(SHAPES)('%s: на символ короче нижней границы — тишина', (_kind, _token, short) => {
+  it.each(SHAPES)('%s: one character shorter than the lower bound is silence', (_kind, _token, short) => {
     expect(findingsOf(`const value = '${short}';`)).toEqual([]);
   });
 
-  it('токен внутри слова — не токен: граница слова слева', () => {
+  it('a token inside a word is not a token: a word boundary on the left', () => {
     expect(findingsOf(`const value = 'x${join('AKIA', '2OGYBAH6QKZXT7NA')}';`)).toEqual([]);
   });
 });
