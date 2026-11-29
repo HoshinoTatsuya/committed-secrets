@@ -444,10 +444,7 @@ describe('file encodings', () => {
       'el-le-bom.env',
       Buffer.concat([
         Buffer.from([0xff, 0xfe]),
-        Buffer.from(
-          `# ${'\u03c3\u03c7\u03cc\u03bb\u03b9\u03bf'.repeat(40)}\n${text}`,
-          'utf16le',
-        ),
+        Buffer.from(`# ${'\u03c3\u03c7\u03cc\u03bb\u03b9\u03bf'.repeat(40)}\n${text}`, 'utf16le'),
       ]),
     );
     GateHarness.write(
