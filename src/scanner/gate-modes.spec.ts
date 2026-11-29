@@ -437,15 +437,15 @@ describe('file encodings', () => {
       'be-bom.env',
       Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from(text, 'utf16le').swap16()]),
     );
-    // Cyrillic in UTF-16 has almost no zero bytes: it is recognized only by the BOM. Data, not prose:
-    // the Cyrillic word below (U+043A U+043E U+043C U+043C U+0435 U+043D U+0442 U+0430 U+0440 U+0438 U+0439, "comment").
+    // Greek in UTF-16 has no zero bytes: it is recognized only by the BOM. Data, not prose:
+    // the Greek word below (U+03C3 U+03C7 U+03CC U+03BB U+03B9 U+03BF, "comment").
     GateHarness.write(
       root,
-      'ru-le-bom.env',
+      'el-le-bom.env',
       Buffer.concat([
         Buffer.from([0xff, 0xfe]),
         Buffer.from(
-          `# ${'\u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u0439'.repeat(40)}\n${text}`,
+          `# ${'\u03c3\u03c7\u03cc\u03bb\u03b9\u03bf'.repeat(40)}\n${text}`,
           'utf16le',
         ),
       ]),
@@ -464,13 +464,13 @@ describe('file encodings', () => {
   });
 
   it('UTF-16 with and without a BOM, UTF-8 with a BOM are text; binary is not', () => {
-    const files = ['le-bom.env', 'le.env', 'be-bom.env', 'utf8-bom.env', 'ru-le-bom.env', 'blob.env'];
+    const files = ['le-bom.env', 'le.env', 'be-bom.env', 'utf8-bom.env', 'el-le-bom.env', 'blob.env'];
     const result = GateHarness.run(
       files.map((file) => join(root, file)),
       root,
     );
     expect(GateHarness.flagged(result.stderr, root).sort()).toEqual(
-      ['be-bom.env:1', 'le-bom.env:1', 'le.env:1', 'ru-le-bom.env:2', 'utf8-bom.env:1'].sort(),
+      ['be-bom.env:1', 'le-bom.env:1', 'le.env:1', 'el-le-bom.env:2', 'utf8-bom.env:1'].sort(),
     );
     expect(result.status).toBe(1);
   });
